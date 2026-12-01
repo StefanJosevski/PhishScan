@@ -1,4 +1,5 @@
 import { JSONFilePreset } from "lowdb/node";
+import { Pool } from "pg";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -39,10 +40,50 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const dbPath = path.join(__dirname, "..", "phishscan-db.json");
 
-const db = await JSONFilePreset<Data>(dbPath, defaultData);
+type Database = {
+  data: Data;
+  read: () => Promise<void>;
+  write: () => Promise<void>;
+};
 
-// If the db file already exists from before users were added, backfill
-// the new fields so old data doesn't crash routes that expect them.
+let db: Database;
+
+if (process.env.DATABASE_URL) {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  await pool.query(
+    "CREATE TABLE IF NOT EXISTS app_data (id integer primary key, data jsonb not null)",
+  );
+  const result = await pool.query<{ data: Data }>(
+    "SELECT data FROM app_data WHERE id = 1",
+  );
+  const data = result.rows[0]?.data ?? { ...defaultData };
+
+  let writeQueue: Promise<void> = Promise.resolve();
+  db = {
+    data,
+    read: async () => {
+      await writeQueue;
+    },
+    write: async () => {
+      const payload = JSON.stringify(data);
+      const write = writeQueue.then(async () => {
+        await pool.query(
+          "INSERT INTO app_data (id, data) VALUES (1, $1::jsonb) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data",
+          [payload],
+        );
+      });
+      writeQueue = write.then(
+        () => undefined,
+        () => undefined,
+      );
+      await write;
+    },
+  };
+} else {
+  db = await JSONFilePreset<Data>(dbPath, defaultData);
+}
+
+// Backfill data created before users and TOTP fields were added.
 db.data.users ??= [];
 db.data.nextUserId ??= 1;
 for (const u of db.data.users) {
