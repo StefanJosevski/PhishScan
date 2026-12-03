@@ -102,17 +102,6 @@ const SUSPICIOUS_INDICATORS = [
   },
 ];
 
-const SAFE_CHECKS = [
-  { label: "Email headers & routing", result: "Pass" },
-  { label: "SPF authentication", result: "Pass" },
-  { label: "DKIM signature", result: "Pass" },
-  { label: "DMARC policy alignment", result: "Pass" },
-  { label: "Embedded links (3 found)", result: "All clean" },
-  { label: "Sender domain reputation", result: "Trusted — 98/100" },
-  { label: "Urgency / pressure language", result: "None detected" },
-  { label: "Attachment scan", result: "Clean" },
-];
-
 const HISTORY_ITEMS = [
   { name: "invoice_Q3_2026.pdf", status: "high-risk", date: "11 Sep 2026, 09:14", user: "Sarah Kim", size: "214 KB" },
   { name: "welcome_offer.eml", status: "high-risk", date: "11 Sep 2026, 08:57", user: "Sarah Kim", size: "38 KB" },
@@ -281,15 +270,20 @@ function Sidebar({
     >
       {/* Logo */}
       <div className="px-5 pt-6 pb-5" style={{ borderBottom: `1px solid ${border}` }}>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center rounded-xl" style={{ width: 38, height: 38, background: "linear-gradient(135deg,#2563EB 0%,#1D4ED8 100%)" }}>
+        <button
+          type="button"
+          onClick={() => onNav("upload")}
+          aria-label="PhishScan home"
+          className="flex items-center gap-3 text-left rounded-lg cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+        >
+          <span className="flex items-center justify-center rounded-xl" style={{ width: 38, height: 38, background: "linear-gradient(135deg,#2563EB 0%,#1D4ED8 100%)" }}>
             <span style={{ color: "white" }}>{Icon.shield}</span>
-          </div>
-          <div>
-            <div className="font-bold text-base leading-tight tracking-tight" style={{ color: "white" }}>PhishScan</div>
-            <div className="text-xs font-medium" style={{ color: hc ? "#94A3B8" : "#64748B" }}>Email Security</div>
-          </div>
-        </div>
+          </span>
+          <span className="block">
+            <span className="block font-bold text-base leading-tight tracking-tight" style={{ color: "white" }}>PhishScan</span>
+            <span className="block text-xs font-medium" style={{ color: hc ? "#94A3B8" : "#64748B" }}>Email Security</span>
+          </span>
+        </button>
       </div>
 
       {/* Nav */}
@@ -1362,7 +1356,7 @@ function SuspiciousScreen({
         </div>
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2.5 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide" style={{ background: "#D97706", color: "white" }}>Suspicious</span>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide" style={{ background: "#B45309", color: "white" }}>Suspicious</span>
             <span className="text-xs font-semibold" style={{ color: hc ? "#FCD34D" : "#92400E" }}>4 caution signals found</span>
           </div>
           <h1 className="text-xl font-bold tracking-tight" style={{ color: hc ? "#FCD34D" : "#92400E" }}>This email has some unusual characteristics.</h1>
@@ -1380,7 +1374,7 @@ function SuspiciousScreen({
       {/* ── Section 1: Be cautious ── */}
       <section aria-labelledby="be-cautious" className="mb-7">
         <div className="flex items-center gap-2 mb-3">
-          <span className="flex items-center justify-center rounded-full w-6 h-6 text-xs font-bold flex-shrink-0" style={{ background: "#D97706", color: "white" }} aria-hidden>1</span>
+          <span className="flex items-center justify-center rounded-full w-6 h-6 text-xs font-bold flex-shrink-0" style={{ background: "#B45309", color: "white" }} aria-hidden>1</span>
           <h2 id="be-cautious" className="text-base font-bold" style={{ color: textPrimary }}>Be cautious before acting</h2>
         </div>
         <div className="rounded-2xl px-5 py-5" style={{ background: hc ? "#1a1000" : "#FFFBEB", border: `1px solid ${hc ? "#78350F" : "#FDE68A"}` }}>
@@ -1404,7 +1398,7 @@ function SuspiciousScreen({
       {/* ── Section 2: Why flagged ── */}
       <section aria-labelledby="why-suspicious" className="mb-7">
         <div className="flex items-center gap-2 mb-3">
-          <span className="flex items-center justify-center rounded-full w-6 h-6 text-xs font-bold flex-shrink-0" style={{ background: "#D97706", color: "white" }} aria-hidden>2</span>
+          <span className="flex items-center justify-center rounded-full w-6 h-6 text-xs font-bold flex-shrink-0" style={{ background: "#B45309", color: "white" }} aria-hidden>2</span>
           <h2 id="why-suspicious" className="text-base font-bold" style={{ color: textPrimary }}>Why this was flagged</h2>
         </div>
         <p className="text-sm mb-4" style={{ color: textSecondary }}>None of these signals alone confirms a phishing attempt, but together they are worth verifying before you act.</p>
@@ -1485,8 +1479,7 @@ function SafeScreen({
         </div>
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2.5 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide" style={{ background: "#059669", color: "white" }}>No Threats Detected</span>
-            <span className="text-xs font-semibold" style={{ color: hc ? "#6EE7B7" : "#065F46" }}>All 8 checks passed</span>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide" style={{ background: "#047857", color: "white" }}>No Threats Detected</span>
           </div>
           <h1 className="text-xl font-bold tracking-tight" style={{ color: hc ? "#6EE7B7" : "#065F46" }}>This email looks safe.</h1>
         </div>
@@ -1500,24 +1493,20 @@ function SafeScreen({
       </div>
       <GeminiPanel emailText={emailText} summary={aiSummary} hc={hc} />
 
-      {/* What was checked */}
-      <div className="rounded-2xl overflow-hidden mb-6" style={{ border: `1px solid ${hc ? "#14532d" : "#D1FAE5"}` }}>
-        {SAFE_CHECKS.map((c, i) => (
-          <div key={c.label} className="flex items-center gap-3 px-5 py-3.5" style={{ background: i % 2 === 0 ? (hc ? "#052e16" : "#F0FDF4") : (hc ? "#071f16" : "#F7FFF9"), borderTop: i > 0 ? `1px solid ${hc ? "#14532d" : "#D1FAE5"}` : "none" }}>
-            <span className="flex items-center justify-center rounded-full flex-shrink-0" style={{ width: 22, height: 22, background: hc ? "#14532d" : "#D1FAE5" }} aria-hidden>
-              <span style={{ color: "#059669" }}>{Icon.check}</span>
-            </span>
-            <span className="text-sm flex-1" style={{ color: textPrimary }}>{c.label}</span>
-            <span className="text-xs font-semibold" style={{ color: hc ? "#6EE7B7" : "#059669" }}>{c.result}</span>
-          </div>
-        ))}
+      {/* Why it looks safe — only real scan information */}
+      <div className="rounded-2xl px-5 py-4 mb-6" style={{ background: hc ? "#052e16" : "#F0FDF4", border: `1px solid ${hc ? "#14532d" : "#D1FAE5"}` }}>
+        <p className="text-sm leading-relaxed" style={{ color: textPrimary }}>
+          {aiSummary && aiSummary.trim()
+            ? aiSummary
+            : "Our automated checks found no warning signs in this email. An AI review was not available for this scan."}
+        </p>
       </div>
 
       {/* Stay alert reminder */}
       <div className="rounded-xl px-5 py-4 mb-8 flex items-start gap-3" style={{ background: hc ? "#1F2937" : "#F8FAFC", border: `1px solid ${borderColor}` }}>
         <span className="flex-shrink-0 mt-0.5" style={{ color: "#64748B" }} aria-hidden>{Icon.info}</span>
         <p className="text-sm leading-relaxed" style={{ color: textSecondary }}>
-          <strong style={{ color: textPrimary }}>Stay alert.</strong> Even safe emails can contain unexpected requests for sensitive information. If anything feels off about what the email is asking you to do, trust your instincts and contact the sender directly.
+          No tool is perfect. If something still feels off, don&apos;t click links or open attachments, and check with the sender another way.
         </p>
       </div>
 
