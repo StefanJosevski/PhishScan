@@ -56,7 +56,7 @@ app.post("/api/analyze", async (req, res) => {
 
 // Follow-up questions about a scanned email
 app.post("/api/chat", async (req, res) => {
-  const { text, messages } = req.body ?? {};
+  const { text, messages, scan } = req.body ?? {};
   if (typeof text !== "string" || text.trim() === "" || !Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: "'text' and 'messages' are required." });
   }
@@ -64,7 +64,7 @@ app.post("/api/chat", async (req, res) => {
     return res.status(429).json({ error: "Too many AI messages. Please wait a minute and try again." });
   }
   try {
-    const reply = await chatWithGemini(text, messages);
+    const reply = await chatWithGemini(text, messages, scan);
     res.json({ reply });
   } catch (err) {
     console.error("POST /api/chat failed:", err instanceof Error ? err.message : "unknown error");
