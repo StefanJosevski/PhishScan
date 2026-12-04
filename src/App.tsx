@@ -6,8 +6,8 @@ import GeminiPanel from "./GeminiPanel";
 import { trackScanStarted, trackScanCompleted } from "./analytics";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
-type View = "login" | "mfa" | "upload" | "scanning" | "high-risk" | "suspicious" | "safe" | "history" | "alerts" | "settings";
-type ScanResult = "high-risk" | "suspicious" | "safe";
+type View = "login" | "mfa" | "upload" | "scanning" | "high-risk" | "suspicious" | "safe" | "incomplete" | "history" | "alerts" | "settings";
+type ScanResult = "high-risk" | "suspicious" | "safe" | "incomplete";
 type UploadTab = "file" | "text";
 type FontSize = "standard" | "large" | "xl";
 
@@ -27,81 +27,6 @@ interface AppSettings {
 }
 
 // ─── Static data ─────────────────────────────────────────────────────────────
-const SCAN_STAGES = [
-  { at: 0, msg: "Checking sender reputation…" },
-  { at: 28, msg: "Scanning embedded links…" },
-  { at: 58, msg: "Verifying SPF / DKIM / DMARC…" },
-  { at: 82, msg: "Analysing message body for social engineering…" },
-];
-
-const SCAN_CHECKLIST = [
-  { label: "Sender domain lookup", doneAt: 27 },
-  { label: "Link & URL analysis", doneAt: 55 },
-  { label: "Email authentication (SPF / DKIM / DMARC)", doneAt: 80 },
-  { label: "Domain reputation & age", doneAt: 90 },
-  { label: "Content & urgency language scan", doneAt: 98 },
-];
-
-const HIGH_RISK_INDICATORS = [
-  {
-    label: "Sender domain mismatch",
-    plain: "This email claims to be from Acme Corp payroll, but it was actually sent from a Russian server with no connection to Acme Corp.",
-    technical: "RFC5322 From: payroll@acme.com — actual SMTP envelope sender: mail.srv-track29.ru. Domain has no SPF authorisation for acme.com.",
-    severity: "critical",
-  },
-  {
-    label: "Suspicious embedded link",
-    plain: "A button in the email labelled \"Verify your account\" secretly leads to a fake website designed to steal your login details.",
-    technical: "Href resolves to hxxp://acme-secure-login.net/auth — registered 6 days ago, not an Acme Corp asset. VirusTotal: 14/87 engines flagged.",
-    severity: "critical",
-  },
-  {
-    label: "Email authentication completely failed",
-    plain: "Standard security checks that legitimate senders always pass — all failed. This is a strong sign the email is forged.",
-    technical: "SPF: fail (srv-track29.ru not in acme.com SPF record). DKIM: no valid signature. DMARC: p=reject — message should have been blocked.",
-    severity: "critical",
-  },
-  {
-    label: "Urgency and pressure language",
-    plain: "The email uses threatening language to make you act without thinking — a classic manipulation tactic used in phishing.",
-    technical: "Lexical classifier detected 7 urgency markers: 'immediate action required', 'account will be suspended', '24-hour deadline', 'verify now', 'urgent', 'failure to comply', 'lose access'. Threshold for High Risk: ≥4.",
-    severity: "high",
-  },
-  {
-    label: "Spoofed branding",
-    plain: "The Acme Corp logo in the email is not hosted on Acme's website — it was loaded from an external server the attacker controls.",
-    technical: "img src: hxxp://cdn.mail-assets-host.net/acme-logo.png. Pixel hash matches known phishing kit #PK-2041 in PhishScan database.",
-    severity: "high",
-  },
-];
-
-const SUSPICIOUS_INDICATORS = [
-  {
-    label: "Unfamiliar sender domain",
-    plain: "The email comes from a domain you and your organisation have not exchanged email with before. This does not mean it is fake, but warrants a quick check.",
-    technical: "Sender: hr-updates@hrplatform-notify.io — first contact with this domain. Reputation score: 61/100 (below 70 threshold). Domain age: 14 months.",
-    severity: "medium",
-  },
-  {
-    label: "Link passes through a redirect service",
-    plain: "The link in this email does not go directly to its destination — it bounces through a shortening service first, which can hide where you are really going.",
-    technical: "Redirect chain: t.co → bit.ly/3xR9kPa → hrplatform-notify.io/verify. Final domain not in organisation allowlist. TLS valid.",
-    severity: "medium",
-  },
-  {
-    label: "Mild urgency framing",
-    plain: "The email uses slightly urgent language that could be legitimate but is also a common tactic to pressure people into acting quickly.",
-    technical: "Lexical classifier detected 2 urgency markers: 'please respond by end of day', 'action required'. Below High Risk threshold of 4.",
-    severity: "low",
-  },
-  {
-    label: "Display name does not match sender address",
-    plain: "The name shown in your email client says 'HR Department' but the actual email address is from a different, unfamiliar domain.",
-    technical: "Display name: 'HR Department'. RFC5322 From: hr-noreply@hrplatform-notify.io. SPF: pass. DKIM: pass. DMARC: pass (p=none).",
-    severity: "low",
-  },
-];
-
 const HISTORY_ITEMS = [
   { name: "invoice_Q3_2026.pdf", status: "high-risk", date: "11 Sep 2026, 09:14", user: "Sarah Kim", size: "214 KB" },
   { name: "welcome_offer.eml", status: "high-risk", date: "11 Sep 2026, 08:57", user: "Sarah Kim", size: "38 KB" },
@@ -185,6 +110,22 @@ function StatusBadge({ status }: { status: string }) {
       </span>
     );
   }
+  if (status === "suspicious") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold" style={{ background: "#FFFBEB", color: "#92400E", border: "1px solid #FDE68A" }}>
+        <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#B45309" }} aria-hidden />
+        Suspicious
+      </span>
+    );
+  }
+  if (status !== "safe") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold" style={{ background: "#F1F5F9", color: "#475569", border: "1px solid #E2E8F0" }}>
+        <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#64748B" }} aria-hidden />
+        Check incomplete
+      </span>
+    );
+  }
   return (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold" style={{ background: "#D1FAE5", color: "#065F46", border: "1px solid #BBF7D0" }}>
       <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#059669" }} aria-hidden />
@@ -247,7 +188,7 @@ function Toast({ message, type, onDismiss }: { message: string; type: "success" 
 const NAV_ITEMS = [
   { id: "upload", label: "Upload", icon: Icon.upload },
   { id: "history", label: "Scan History", icon: Icon.clock },
-  { id: "alerts", label: "Alerts", icon: Icon.bell, badge: 3 },
+  { id: "alerts", label: "Alerts", icon: Icon.bell },
   { id: "settings", label: "Settings", icon: Icon.settings },
 ];
 
@@ -305,11 +246,6 @@ function Sidebar({
             >
               <span aria-hidden style={{ color: active ? "#60A5FA" : (hc ? "#64748B" : "#64748B") }}>{item.icon}</span>
               <span className="flex-1">{item.label}</span>
-              {item.badge && (
-                <span className="flex items-center justify-center w-5 h-5 rounded-full text-xs font-bold" style={{ background: "#DC2626", color: "white" }} aria-label={`${item.badge} unread alerts`}>
-                  {item.badge}
-                </span>
-              )}
             </button>
           );
         })}
@@ -674,10 +610,32 @@ function MFAScreen({ userId, onSuccess, onBack }: { userId: number; onSuccess: (
   );
 }
 
+// ─── Scan logic ────────────────────────────────────────────────────────────────
+// Text-based file types we can actually read and analyze the content of.
+const READABLE_TYPES = [".eml", ".msg", ".txt"];
+const isReadableFile = (filename: string) => READABLE_TYPES.some((ext) => filename.toLowerCase().endsWith(ext));
+
+async function runScan(content: string, filename: string, inputType: "file" | "text") {
+  trackScanStarted(inputType);
+  const baseAnalysis = analyzeContent(content, filename);
+  const aiReview = await fetchAiReview(content);
+  const analysis = mergeWithAi(baseAnalysis, aiReview);
+  // Without the AI review, "no warning signs" from the local rules isn't enough to call it safe.
+  const result: ScanResult = !aiReview && analysis.tier === "safe" ? "incomplete" : analysis.tier;
+  trackScanCompleted({
+    risk_tier: result,
+    score: analysis.score,
+    indicator_count: analysis.indicators.length,
+    input_type: inputType,
+  });
+  return { result, analysis };
+}
+
 // ─── Upload Screen ─────────────────────────────────────────────────────────────
 function UploadScreen({
-  onScan, hc, reduceMotion, recentScans,
+  onScan, beginScan, hc, reduceMotion, recentScans,
 }: {
+  beginScan: () => () => boolean;
   onScan: (result: ScanResult, filename: string, analysis: AnalysisResult, content: string) => void;
   hc: boolean;
   reduceMotion: boolean;
@@ -709,9 +667,6 @@ function UploadScreen({
     if (f) setDroppedFile(f);
   };
 
-  // Text-based file types we can actually read and analyze the content of.
-  const READABLE_TYPES = [".eml", ".msg", ".txt"];
-
   const readFileAsText = (file: File): Promise<string> =>
     new Promise((resolve) => {
       const reader = new FileReader();
@@ -725,7 +680,7 @@ function UploadScreen({
     if (!canScanNow) return;
 
     setScanning(true);
-    trackScanStarted(tab === "text" ? "text" : "file");
+    const stillSignedIn = beginScan();
     let content = "";
     let filename = "pasted-content.txt";
 
@@ -733,8 +688,7 @@ function UploadScreen({
       content = pasteText;
     } else if (droppedFile) {
       filename = droppedFile.name;
-      const isReadable = READABLE_TYPES.some((ext) => filename.toLowerCase().endsWith(ext));
-      if (isReadable) {
+      if (isReadableFile(filename)) {
         content = await readFileAsText(droppedFile);
       }
       // For .pdf/.png/.jpg we can't read text content in-browser without an
@@ -742,17 +696,10 @@ function UploadScreen({
       // and AnalysisResult.checkedContent will be false.
     }
 
-    const baseAnalysis = analyzeContent(content, filename);
-    const aiReview = await fetchAiReview(content);
-    const analysis = mergeWithAi(baseAnalysis, aiReview);
+    const { result, analysis } = await runScan(content, filename, tab === "text" ? "text" : "file");
+    if (!stillSignedIn()) return;
     setScanning(false);
-    trackScanCompleted({
-      risk_tier: analysis.tier,
-      score: analysis.score,
-      indicator_count: analysis.indicators.length,
-      input_type: tab === "text" ? "text" : "file",
-    });
-    onScan(analysis.tier, filename, analysis, content);
+    onScan(result, filename, analysis, content);
   };
 
   const canScan = (tab === "file" && droppedFile) || (tab === "text" && pasteText.trim().length > 0);
@@ -853,7 +800,7 @@ function UploadScreen({
         <div>
           <p className="text-xs font-bold mb-2" style={{ color: hc ? "#93C5FD" : "#1E40AF" }}>What PhishScan analyses</p>
           <div className="flex flex-wrap gap-x-5 gap-y-1.5">
-            {["Email headers & routing", "Embedded links & URLs", "SPF / DKIM / DMARC records", "Sender domain reputation", "Urgency & pressure language", "Spoofed branding signatures"].map((item) => (
+            {["Checking the wording for warning signs", "Checking links in the text", "AI review"].map((item) => (
               <span key={item} className="text-xs flex items-center gap-1.5" style={{ color: hc ? "#93C5FD" : "#1E40AF" }}>
                 <span aria-hidden>{Icon.check}</span>{item}
               </span>
@@ -914,36 +861,54 @@ function UploadScreen({
 
 // ─── Scanning Screen ───────────────────────────────────────────────────────────
 function ScanningScreen({
-  filename, onDone, reduceMotion, hc,
+  filename, onDone, reduceMotion, hc, checkedContent, aiReviewed,
 }: {
+  checkedContent: boolean;
+  aiReviewed: boolean;
   filename: string;
   onDone: () => void;
   reduceMotion: boolean;
   hc: boolean;
 }) {
   const [progress, setProgress] = useState(0);
-  const [stageMsg, setStageMsg] = useState(SCAN_STAGES[0].msg);
   const textPrimary = hc ? "#F9FAFB" : "#111827";
   const textSecondary = hc ? "#9CA3AF" : "#64748B";
   const cardBg = hc ? "#1F2937" : "white";
   const borderColor = hc ? "#374151" : "#E2E8F0";
 
   const tick = useCallback(() => {
-    setProgress((p) => {
-      const next = Math.min(100, p + (reduceMotion ? 20 : 0.9));
-      SCAN_STAGES.forEach((s) => { if (next >= s.at && p < s.at) setStageMsg(s.msg); });
-      if (next >= 100) setTimeout(onDone, 600);
-      return next;
-    });
-  }, [onDone, reduceMotion]);
+    setProgress((p) => Math.min(100, p + (reduceMotion ? 20 : 0.9)));
+  }, [reduceMotion]);
+
+  const finished = progress >= 100;
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
 
   useEffect(() => {
+    if (finished) return;
     const interval = setInterval(tick, reduceMotion ? 200 : 25);
     return () => clearInterval(interval);
-  }, [tick, reduceMotion]);
+  }, [tick, reduceMotion, finished]);
+
+  // One timer, cancelled if the user leaves this screen first.
+  useEffect(() => {
+    if (!finished) return;
+    const timer = setTimeout(() => onDoneRef.current(), 600);
+    return () => clearTimeout(timer);
+  }, [finished]);
 
   const pct = Math.floor(progress);
-  const currentStageMsg = SCAN_STAGES.reduce((acc, s) => progress >= s.at ? s.msg : acc, SCAN_STAGES[0].msg);
+  // Only the steps that actually ran for this scan.
+  const steps = [
+    ...(checkedContent ? ["Checking the wording for warning signs", "Checking links in the text"] : ["Checking the file name"]),
+    ...(aiReviewed ? ["AI review"] : []),
+  ];
+  const checklist = steps.map((label, i) => ({
+    label,
+    startAt: (i * 98) / steps.length,
+    doneAt: ((i + 1) * 98) / steps.length,
+  }));
+  const currentStep = checklist.find((s) => pct < s.doneAt) ?? checklist[checklist.length - 1];
 
   return (
     <div className="max-w-2xl mx-auto px-8 py-16 flex flex-col items-center">
@@ -964,12 +929,12 @@ function ScanningScreen({
         </span>
       </div>
 
-      <h1 className="text-xl font-bold mb-1 text-center" style={{ color: textPrimary }}>Scanning for phishing indicators&hellip;</h1>
+      <h1 className="text-xl font-bold mb-1 text-center" style={{ color: textPrimary }}>Preparing your results&hellip;</h1>
       <p className="text-sm mb-2 text-center" style={{ color: textSecondary, fontFamily: "'JetBrains Mono', monospace" }}>{filename}</p>
-      <p className="text-sm font-medium mb-8 text-center" style={{ color: "#3B82F6" }} aria-live="polite" aria-atomic>{currentStageMsg}</p>
+      <p className="text-sm font-medium mb-8 text-center" style={{ color: "#3B82F6" }} aria-live="polite" aria-atomic>{currentStep.label}</p>
 
       {/* Progress bar */}
-      <div className="w-full rounded-full mb-2 overflow-hidden" style={{ height: 10, background: hc ? "#374151" : "#E2E8F0" }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Scan progress">
+      <div className="w-full rounded-full mb-2 overflow-hidden" style={{ height: 10, background: hc ? "#374151" : "#E2E8F0" }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Results progress">
         <div
           className="h-full rounded-full"
           style={{
@@ -981,16 +946,16 @@ function ScanningScreen({
       </div>
       <div className="w-full flex justify-between text-xs mb-10" style={{ color: textSecondary }}>
         <span aria-hidden>{pct}% complete</span>
-        <span aria-hidden>{pct < 100 ? "Scanning…" : "Done"}</span>
+        <span aria-hidden>{pct < 100 ? "Loading…" : "Done"}</span>
       </div>
 
       {/* Checklist */}
       <div className="w-full rounded-2xl p-6" style={{ background: cardBg, border: `1px solid ${borderColor}` }}>
-        <h2 className="text-sm font-bold mb-4" style={{ color: textPrimary }}>Checks in progress</h2>
+        <h2 className="text-sm font-bold mb-4" style={{ color: textPrimary }}>What was checked</h2>
         <ul className="space-y-3">
-          {SCAN_CHECKLIST.map((item) => {
+          {checklist.map((item) => {
             const done = pct >= item.doneAt;
-            const active = !done && pct >= (item.doneAt - 28);
+            const active = !done && pct >= item.startAt;
             return (
               <li key={item.label} className="flex items-center gap-3">
                 <span
@@ -1030,6 +995,30 @@ function ScanningScreen({
       </div>
     </div>
   );
+}
+
+// Shown when a scan is flagged but there is no specific reason to list.
+const NO_REASONS_TEXT = "We found some warning signs, but couldn't list them. Be careful with links and attachments.";
+
+// ─── Shared: Copy report ─────────────────────────────────────────────────────
+// Copies a plain-text summary to the clipboard. Nothing is sent anywhere.
+function useCopyReport(rating: string, indicators?: Indicator[]) {
+  const [copyMessage, setCopyMessage] = useState("");
+
+  const copyReport = async () => {
+    const reasons = indicators?.length
+      ? indicators.map((i) => `- ${i.label}: ${i.explanation}`)
+      : ["- No specific reasons could be listed."];
+    const report = ["PhishScan report", `Rating: ${rating}`, `Date: ${new Date().toLocaleString()}`, "Reasons:", ...reasons].join("\n");
+    try {
+      await navigator.clipboard.writeText(report);
+      setCopyMessage("Copied");
+    } catch {
+      setCopyMessage("Couldn't copy. Your browser blocked access to the clipboard.");
+    }
+  };
+
+  return { copyReport, copyMessage };
 }
 
 // ─── Shared: ExpandableIndicator ─────────────────────────────────────────────
@@ -1102,50 +1091,43 @@ const INTERACTION_NEXT_STEPS: Record<string, string[]> = {
     "Close any browser tab or window that opened immediately.",
     "Do not enter a username, password, or any personal information on any page that loaded.",
     "Run a security scan on your device using your company antivirus software.",
-    "Report this email using the button below — select 'Clicked a link' in the form.",
+    "Tell IT Security that you clicked a link. Use \"Copy report\" below and send it to them yourself.",
   ],
   file: [
     "Do not open the file if you have not already done so.",
     "If you already opened it, disconnect your device from the network (turn off Wi-Fi).",
     "Contact IT Security immediately — they will guide you through a malware scan.",
-    "Report this email using the button below — select 'Downloaded a file' in the form.",
+    "Tell IT Security that you downloaded a file. Use \"Copy report\" below and send it to them yourself.",
   ],
   info: [
     "Go to the real website (type the address yourself, do not click any link) and change your password now.",
     "Enable two-factor authentication on that account if you have not already.",
     "Check your other accounts that use the same password and change those too.",
-    "Report this email using the button below — select 'Entered information' in the form.",
+    "Tell IT Security that you entered information. Use \"Copy report\" below and send it to them yourself.",
   ],
   none: [
     "Good — no further steps needed on your end.",
-    "Please report this email so IT Security can block the sender and protect your colleagues.",
+    "Consider telling IT Security so they can warn others. Use \"Copy report\" below and send it to them yourself.",
   ],
 };
 
 function HighRiskScreen({
-  onBack, filename, hc, reduceMotion, onToast, indicators, emailText, aiSummary,
+  onBack, filename, hc, reduceMotion, indicators, emailText, aiSummary,
 }: {
   onBack: () => void;
   filename: string;
   hc: boolean;
   reduceMotion: boolean;
-  onToast: (msg: string, type: "success" | "error" | "info") => void;
   indicators?: Indicator[];
   emailText: string;
   aiSummary?: string;
 }) {
-  const [reported, setReported] = useState(false);
+  const { copyReport, copyMessage } = useCopyReport("High Risk", indicators);
   const [interaction, setInteraction] = useState<InteractionChoice>(null);
   const textPrimary = hc ? "#F9FAFB" : "#111827";
   const textSecondary = hc ? "#9CA3AF" : "#64748B";
   const cardBg = hc ? "#1F2937" : "white";
   const borderColor = hc ? "#374151" : "#E2E8F0";
-
-  const handleReport = () => {
-    if (reported) return;
-    setReported(true);
-    onToast("Reported to IT Security — ticket #PS-12345 created.", "success");
-  };
 
   const interactionOptions: { id: InteractionChoice; label: string; icon: React.ReactNode }[] = [
     { id: "link", label: "I clicked a link", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg> },
@@ -1168,7 +1150,9 @@ function HighRiskScreen({
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2.5 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide" style={{ background: "#DC2626", color: "white" }}>High Risk</span>
-            <span className="text-xs font-semibold" style={{ color: hc ? "#FCA5A5" : "#DC2626" }}>5 issues found</span>
+            {!!indicators?.length && (
+              <span className="text-xs font-semibold" style={{ color: hc ? "#FCA5A5" : "#DC2626" }}>{indicators.length} issue{indicators.length === 1 ? "" : "s"} found</span>
+            )}
           </div>
           <h1 className="text-xl font-bold tracking-tight" style={{ color: hc ? "#FCA5A5" : "#991B1B" }}>This email is very likely a phishing attempt.</h1>
         </div>
@@ -1180,7 +1164,7 @@ function HighRiskScreen({
         <span className="text-xs font-medium flex-1 truncate" style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{filename}</span>
         <span className="text-xs flex-shrink-0" style={{ color: textSecondary }}>Scanned just now</span>
       </div>
-      <GeminiPanel emailText={emailText} summary={aiSummary} hc={hc} />
+      <GeminiPanel emailText={emailText} summary={aiSummary} rating="high-risk" reasons={indicators} hc={hc} />
 
       {/* ── Section 1: What to do ── */}
       <section aria-labelledby="what-to-do" className="mb-7">
@@ -1193,7 +1177,7 @@ function HighRiskScreen({
             {[
               "Do not click any links or download any attachments in this email.",
               "Do not enter your username, password, or any personal information on any website linked from this email.",
-              "Report this email to IT Security using the button at the bottom of this page.",
+              "Tell IT Security about this email. The \"Copy report\" button below copies a summary you can send them.",
             ].map((step, i) => (
               <li key={i} className="flex items-start gap-3">
                 <span className="flex items-center justify-center rounded-full flex-shrink-0 mt-0.5" style={{ width: 20, height: 20, background: hc ? "#7F1D1D" : "#FEE2E2" }} aria-hidden>
@@ -1213,9 +1197,12 @@ function HighRiskScreen({
           <h2 id="why-flagged" className="text-base font-bold" style={{ color: textPrimary }}>Why this was flagged</h2>
         </div>
         <div className="flex flex-col gap-2.5">
-          {(indicators && indicators.length > 0 ? indicators : HIGH_RISK_INDICATORS).map((ind: any, i) => (
-            <ExpandableIndicator key={i} label={ind.label} plain={ind.plain ?? ind.explanation} technical={ind.technical} severity={ind.severity} hc={hc} accentColor="red" />
+          {indicators?.map((ind, i) => (
+            <ExpandableIndicator key={i} label={ind.label} plain={ind.explanation} technical={ind.technical} severity={ind.severity} hc={hc} accentColor="red" />
           ))}
+          {!indicators?.length && (
+            <p className="text-sm leading-relaxed" style={{ color: textPrimary }}>{NO_REASONS_TEXT}</p>
+          )}
         </div>
       </section>
 
@@ -1277,37 +1264,21 @@ function HighRiskScreen({
         )}
       </section>
 
-      {/* Reported confirmation banner */}
-      {reported && (
-        <div className="flex items-center gap-3 px-5 py-4 rounded-xl mb-5" style={{ background: hc ? "#052e16" : "#F0FDF4", border: "1.5px solid #BBF7D0" }} role="status" aria-live="polite">
-          <span className="flex items-center justify-center rounded-full flex-shrink-0" style={{ width: 28, height: 28, background: "#D1FAE5" }} aria-hidden>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-          </span>
-          <div>
-            <p className="text-sm font-bold" style={{ color: hc ? "#6EE7B7" : "#065F46" }}>Reported to IT Security</p>
-            <p className="text-xs" style={{ color: hc ? "#6EE7B7" : "#047857" }}>Ticket <span style={{ fontFamily: "'JetBrains Mono', monospace" }}>#PS-12345</span> has been created. The IT Security team will follow up.</p>
-          </div>
-        </div>
-      )}
+      <p className="text-xs mb-2 min-h-4" style={{ color: textSecondary }} role="status">{copyMessage}</p>
 
       {/* Actions */}
       <div className="flex gap-3">
         <button
-          onClick={handleReport}
-          disabled={reported}
+          onClick={copyReport}
           className="flex-1 flex items-center justify-center gap-2.5 py-3.5 rounded-xl text-sm font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"
           style={{
-            background: reported ? (hc ? "#374151" : "#F0FDF4") : "linear-gradient(135deg,#DC2626 0%,#B91C1C 100%)",
-            color: reported ? (hc ? "#9CA3AF" : "#065F46") : "white",
-            boxShadow: reported ? "none" : "0 4px 12px rgba(220,38,38,0.3)",
-            cursor: reported ? "not-allowed" : "pointer",
+            background: "linear-gradient(135deg,#DC2626 0%,#B91C1C 100%)",
+            color: "white",
+            boxShadow: "0 4px 12px rgba(220,38,38,0.3)",
+            cursor: "pointer",
           }}
-          aria-disabled={reported}
         >
-          {reported
-            ? <><span aria-hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span> Reported to IT Security</>
-            : <><span aria-hidden>{Icon.phone}</span> Report to IT Security</>
-          }
+          <span aria-hidden>{Icon.file}</span> Copy report
         </button>
         <button onClick={onBack} className="px-5 py-3.5 rounded-xl text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" style={{ background: hc ? "#374151" : "#F1F5F9", color: hc ? "#D1D5DB" : "#475569", border: `1px solid ${hc ? "#4B5563" : "#E2E8F0"}` }}>
           New Scan
@@ -1319,26 +1290,19 @@ function HighRiskScreen({
 
 // ─── Suspicious Screen ─────────────────────────────────────────────────────────
 function SuspiciousScreen({
-  onBack, filename, hc, onToast, indicators, emailText, aiSummary,
+  onBack, filename, hc, indicators, emailText, aiSummary,
 }: {
   onBack: () => void;
   filename: string;
   hc: boolean;
-  onToast: (msg: string, type: "success" | "error" | "info") => void;
   indicators?: Indicator[];
   emailText: string;
   aiSummary?: string;
 }) {
-  const [reported, setReported] = useState(false);
+  const { copyReport, copyMessage } = useCopyReport("Suspicious", indicators);
   const textPrimary = hc ? "#F9FAFB" : "#111827";
   const textSecondary = hc ? "#9CA3AF" : "#64748B";
   const borderColor = hc ? "#374151" : "#E2E8F0";
-
-  const handleReport = () => {
-    if (reported) return;
-    setReported(true);
-    onToast("Reported to IT Security — ticket #PS-12346 created.", "success");
-  };
 
   return (
     <div className="max-w-3xl mx-auto px-8 py-10">
@@ -1357,7 +1321,9 @@ function SuspiciousScreen({
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2.5 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide" style={{ background: "#B45309", color: "white" }}>Suspicious</span>
-            <span className="text-xs font-semibold" style={{ color: hc ? "#FCD34D" : "#92400E" }}>4 caution signals found</span>
+            {!!indicators?.length && (
+              <span className="text-xs font-semibold" style={{ color: hc ? "#FCD34D" : "#92400E" }}>{indicators.length} caution signal{indicators.length === 1 ? "" : "s"} found</span>
+            )}
           </div>
           <h1 className="text-xl font-bold tracking-tight" style={{ color: hc ? "#FCD34D" : "#92400E" }}>This email has some unusual characteristics.</h1>
         </div>
@@ -1369,7 +1335,7 @@ function SuspiciousScreen({
         <span className="text-xs font-medium flex-1 truncate" style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{filename}</span>
         <span className="text-xs flex-shrink-0" style={{ color: textSecondary }}>Scanned just now</span>
       </div>
-      <GeminiPanel emailText={emailText} summary={aiSummary} hc={hc} />
+      <GeminiPanel emailText={emailText} summary={aiSummary} rating="suspicious" reasons={indicators} hc={hc} />
 
       {/* ── Section 1: Be cautious ── */}
       <section aria-labelledby="be-cautious" className="mb-7">
@@ -1401,28 +1367,22 @@ function SuspiciousScreen({
           <span className="flex items-center justify-center rounded-full w-6 h-6 text-xs font-bold flex-shrink-0" style={{ background: "#B45309", color: "white" }} aria-hidden>2</span>
           <h2 id="why-suspicious" className="text-base font-bold" style={{ color: textPrimary }}>Why this was flagged</h2>
         </div>
-        <p className="text-sm mb-4" style={{ color: textSecondary }}>None of these signals alone confirms a phishing attempt, but together they are worth verifying before you act.</p>
+        {(indicators?.length ?? 0) > 1 && (
+          <p className="text-sm mb-4" style={{ color: textSecondary }}>None of these signals alone confirms a phishing attempt, but together they are worth verifying before you act.</p>
+        )}
         <div className="flex flex-col gap-2.5">
-          {(indicators && indicators.length > 0 ? indicators : SUSPICIOUS_INDICATORS).map((ind: any, i) => (
-            <ExpandableIndicator key={i} label={ind.label} plain={ind.plain ?? ind.explanation} technical={ind.technical} severity={ind.severity} hc={hc} accentColor="amber" />
+          {indicators?.map((ind, i) => (
+            <ExpandableIndicator key={i} label={ind.label} plain={ind.explanation} technical={ind.technical} severity={ind.severity} hc={hc} accentColor="amber" />
           ))}
+          {!indicators?.length && (
+            <p className="text-sm leading-relaxed" style={{ color: textPrimary }}>{NO_REASONS_TEXT}</p>
+          )}
         </div>
       </section>
 
-      {/* Reported confirmation banner */}
-      {reported && (
-        <div className="flex items-center gap-3 px-5 py-4 rounded-xl mb-5" style={{ background: hc ? "#052e16" : "#F0FDF4", border: "1.5px solid #BBF7D0" }} role="status" aria-live="polite">
-          <span className="flex items-center justify-center rounded-full flex-shrink-0" style={{ width: 28, height: 28, background: "#D1FAE5" }} aria-hidden>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-          </span>
-          <div>
-            <p className="text-sm font-bold" style={{ color: hc ? "#6EE7B7" : "#065F46" }}>Reported to IT Security</p>
-            <p className="text-xs" style={{ color: hc ? "#6EE7B7" : "#047857" }}>Ticket <span style={{ fontFamily: "'JetBrains Mono', monospace" }}>#PS-12346</span> has been created. The IT Security team will review this email.</p>
-          </div>
-        </div>
-      )}
+      <p className="text-xs mb-2 min-h-4" style={{ color: textSecondary }} role="status">{copyMessage}</p>
 
-      {/* Actions — secondary report button, prominent return */}
+      {/* Actions — secondary copy button, prominent return */}
       <div className="flex gap-3 flex-wrap">
         <button
           onClick={onBack}
@@ -1432,20 +1392,17 @@ function SuspiciousScreen({
           <span aria-hidden>{Icon.chevronLeft}</span> Return to Upload
         </button>
         <button
-          onClick={handleReport}
-          disabled={reported}
+          onClick={copyReport}
           className="flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           style={{
-            background: reported ? (hc ? "#374151" : "#F0FDF4") : (hc ? "#374151" : "white"),
-            color: reported ? (hc ? "#9CA3AF" : "#065F46") : (hc ? "#FCD34D" : "#92400E"),
-            border: `1.5px solid ${reported ? (hc ? "#4B5563" : "#BBF7D0") : (hc ? "#78350F" : "#FDE68A")}`,
-            cursor: reported ? "not-allowed" : "pointer",
+            background: hc ? "#374151" : "white",
+            color: hc ? "#FCD34D" : "#92400E",
+            border: `1.5px solid ${hc ? "#78350F" : "#FDE68A"}`,
+            cursor: "pointer",
           }}
-          aria-disabled={reported}
-          title="Optional — report if you believe this is a phishing attempt"
         >
-          <span aria-hidden style={{ flexShrink: 0 }}>{reported ? <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : Icon.phone}</span>
-          {reported ? "Reported" : "Report to IT Security"}
+          <span aria-hidden style={{ flexShrink: 0 }}>{Icon.file}</span>
+          Copy report
         </button>
       </div>
     </div>
@@ -1454,8 +1411,9 @@ function SuspiciousScreen({
 
 // ─── Safe / No Threats Detected Screen ────────────────────────────────────────
 function SafeScreen({
-  onBack, filename, hc, emailText, aiSummary,
+  onBack, filename, hc, emailText, aiSummary, indicators,
 }: {
+  indicators?: Indicator[];
   onBack: () => void;
   filename: string;
   hc: boolean;
@@ -1491,7 +1449,7 @@ function SafeScreen({
         <span className="text-xs font-medium flex-1 truncate" style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{filename}</span>
         <span className="text-xs flex-shrink-0" style={{ color: textSecondary }}>Scanned just now</span>
       </div>
-      <GeminiPanel emailText={emailText} summary={aiSummary} hc={hc} />
+      <GeminiPanel emailText={emailText} summary={aiSummary} rating="safe" reasons={indicators} hc={hc} />
 
       {/* Why it looks safe — only real scan information */}
       <div className="rounded-2xl px-5 py-4 mb-6" style={{ background: hc ? "#052e16" : "#F0FDF4", border: `1px solid ${hc ? "#14532d" : "#D1FAE5"}` }}>
@@ -1518,6 +1476,94 @@ function SafeScreen({
       >
         <span aria-hidden>{Icon.chevronLeft}</span> Return to Upload
       </button>
+    </div>
+  );
+}
+
+// ─── Check Incomplete Screen ───────────────────────────────────────────────────
+function IncompleteScreen({
+  onBack, onRescanned, onSaveOnly, beginScan, filename, hc, emailText,
+}: {
+  beginScan: () => () => boolean;
+  onBack: () => void;
+  onSaveOnly: (result: ScanResult, filename: string, analysis: AnalysisResult) => void;
+  onRescanned: (result: ScanResult, filename: string, analysis: AnalysisResult, content: string) => void;
+  filename: string;
+  hc: boolean;
+  emailText: string;
+}) {
+  const [scanning, setScanning] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const textPrimary = hc ? "#F9FAFB" : "#111827";
+  const textSecondary = hc ? "#9CA3AF" : "#64748B";
+  const borderColor = hc ? "#374151" : "#E2E8F0";
+  const panelBg = hc ? "#1F2937" : "#F8FAFC";
+
+  const unreadable = !isReadableFile(filename);
+
+  const scanAgain = async () => {
+    setScanning(true);
+    const inputType = filename === "pasted-content.txt" ? "text" : "file";
+    const stillSignedIn = beginScan();
+    const { result, analysis } = await runScan(emailText, filename, inputType);
+    if (!stillSignedIn()) return;
+    // If the user left this page while waiting, record the scan but don't pull them back.
+    if (!mounted.current) {
+      onSaveOnly(result, filename, analysis);
+      return;
+    }
+    setScanning(false);
+    onRescanned(result, filename, analysis, emailText);
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto px-8 py-10">
+      <button onClick={onBack} className="flex items-center gap-1.5 text-sm mb-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md px-1" style={{ color: textSecondary }}>
+        <span aria-hidden>{Icon.chevronLeft}</span> Back to Upload
+      </button>
+
+      {/* Banner — neutral slate */}
+      <div className="rounded-2xl px-6 py-5 mb-7 flex items-start gap-4" style={{ background: panelBg, border: `2px solid ${hc ? "#374151" : "#CBD5E1"}` }} role="status">
+        <div className="flex items-center justify-center rounded-xl flex-shrink-0" style={{ width: 52, height: 52, background: hc ? "#374151" : "#E2E8F0", color: hc ? "#CBD5E1" : "#475569" }}>
+          <span aria-hidden>{Icon.info}</span>
+        </div>
+        <div className="flex-1">
+          <div className="flex flex-wrap items-center gap-2.5 mb-1">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide" style={{ background: "#475569", color: "white" }}>Check incomplete</span>
+          </div>
+          <h1 className="text-xl font-bold tracking-tight" style={{ color: textPrimary }}>We couldn&apos;t fully check this email</h1>
+        </div>
+      </div>
+
+      {/* File row */}
+      <div className="flex items-center gap-3 mb-7 px-4 py-3 rounded-xl" style={{ background: panelBg, border: `1px solid ${borderColor}` }}>
+        <span aria-hidden style={{ color: textSecondary }}>{Icon.file}</span>
+        <span className="text-xs font-medium flex-1 truncate" style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{filename}</span>
+        <span className="text-xs flex-shrink-0" style={{ color: textSecondary }}>Scanned just now</span>
+      </div>
+
+      <div className="rounded-xl px-5 py-4 mb-8" style={{ background: panelBg, border: `1px solid ${borderColor}` }}>
+        <p className="text-sm leading-relaxed" style={{ color: textPrimary }}>
+          {unreadable
+            ? "We can't read the text inside this kind of file yet. Paste the email text instead, or don't open it unless you know who sent it."
+            : "Our AI review didn't finish, so we can't confirm it's safe. Don't click links or open attachments unless you're sure who sent it. Try scanning again."}
+        </p>
+      </div>
+
+      {!unreadable && (
+        <button
+          onClick={scanAgain}
+          disabled={scanning}
+          className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-xl text-sm font-bold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+          style={{ background: "#475569", cursor: scanning ? "wait" : "pointer" }}
+        >
+          <span aria-hidden>{Icon.shield}</span> {scanning ? "Scanning…" : "Scan again"}
+        </button>
+      )}
     </div>
   );
 }
@@ -1599,6 +1645,7 @@ function AlertsScreen({ hc }: { hc: boolean }) {
   return (
     <div className="max-w-3xl mx-auto px-8 py-10">
       <div className="mb-8">
+        <p className="text-sm font-semibold mb-4" style={{ color: textPrimary }}>Sample alerts for demonstration. Your scans do not create alerts yet.</p>
         <h1 className="text-2xl font-bold tracking-tight mb-1" style={{ color: textPrimary }}>Alerts</h1>
         <p className="text-sm" style={{ color: textSecondary }}>{visible.filter((a) => !a.read).length} unread alert{visible.filter((a) => !a.read).length !== 1 ? "s" : ""}</p>
       </div>
@@ -2124,24 +2171,16 @@ export default function App() {
     else if (id === "settings") setView("settings");
   };
 
-  const handleScan = (result: ScanResult, filename: string, analysis: AnalysisResult, content: string) => {
-    setScanContent(content);
-    setScanResult(result);
-    setScanFilename(filename);
-    setScanAnalysis(analysis);
-    setView("scanning");
-  };
-
-  const handleScanDone = async () => {
-    setView(scanResult);
+  // Called exactly once per finished scan.
+  const saveScan = async (result: ScanResult, filename: string, analysis: AnalysisResult) => {
     try {
       const res = await fetch(`${API_BASE}/api/scans`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          filename: scanFilename,
-          risk_tier: scanResult,
-          indicators: scanAnalysis?.indicators.map((i) => i.label) ?? [],
+          filename,
+          risk_tier: result,
+          indicators: analysis.indicators.map((i) => i.label),
           reported: false,
         }),
       });
@@ -2152,7 +2191,29 @@ export default function App() {
     }
   };
 
+  const handleScan = (result: ScanResult, filename: string, analysis: AnalysisResult, content: string) => {
+    saveScan(result, filename, analysis);
+    setScanContent(content);
+    setScanResult(result);
+    setScanFilename(filename);
+    setScanAnalysis(analysis);
+    setView("scanning");
+  };
+
+  const handleScanDone = () => setView(scanResult);
+
+  // Goes up on every sign-out, so a scan started before it can tell it is out of date,
+  // even if someone has signed in again since.
+  const sessionRef = useRef(0);
+  const beginScan = () => {
+    const session = sessionRef.current;
+    return () => sessionRef.current === session;
+  };
+
   const handleLogout = () => {
+    sessionRef.current += 1;
+    setScanContent("");
+    setScanAnalysis(null);
     setView("login");
     setActiveNav("upload");
     setCurrentUser(null);
@@ -2167,7 +2228,7 @@ export default function App() {
   const crumbMap: Record<View, string> = {
     login: "Sign In", mfa: "Verify Identity", upload: "New Scan",
     scanning: "Scanning…", "high-risk": "Results — High Risk",
-    suspicious: "Results — Suspicious", safe: "Results — No Threats",
+    suspicious: "Results — Suspicious", safe: "Results — No Threats", incomplete: "Results — Check Incomplete",
     history: "Scan History", alerts: "Alerts", settings: "Settings",
   };
 
@@ -2212,11 +2273,12 @@ export default function App() {
           <Sidebar activeNav={activeNav} onNav={handleNav} onLogout={handleLogout} hc={hc} currentUser={currentUser} />
           <main className="flex-1 overflow-y-auto" style={{ marginLeft: 240, minHeight: "100vh", background: contentBg }}>
             <TopBar crumb={crumbMap[view]} hc={hc} />
-            {view === "upload" && <UploadScreen onScan={handleScan} hc={hc} reduceMotion={reduceMotion} recentScans={recentScans} />}
-            {view === "scanning" && <ScanningScreen filename={scanFilename} onDone={handleScanDone} reduceMotion={reduceMotion} hc={hc} />}
-            {view === "high-risk" && <HighRiskScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} filename={scanFilename} hc={hc} reduceMotion={reduceMotion} onToast={showToast} indicators={scanAnalysis?.indicators} emailText={scanContent} aiSummary={scanAnalysis?.aiSummary} />}
-            {view === "suspicious" && <SuspiciousScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} filename={scanFilename} hc={hc} onToast={showToast} indicators={scanAnalysis?.indicators} emailText={scanContent} aiSummary={scanAnalysis?.aiSummary} />}
-            {view === "safe" && <SafeScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} filename={scanFilename} hc={hc} emailText={scanContent} aiSummary={scanAnalysis?.aiSummary} />}
+            {view === "upload" && <UploadScreen onScan={handleScan} beginScan={beginScan} hc={hc} reduceMotion={reduceMotion} recentScans={recentScans} />}
+            {view === "scanning" && <ScanningScreen checkedContent={scanAnalysis?.checkedContent ?? false} aiReviewed={scanAnalysis?.aiReviewed ?? false} filename={scanFilename} onDone={handleScanDone} reduceMotion={reduceMotion} hc={hc} />}
+            {view === "high-risk" && <HighRiskScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} filename={scanFilename} hc={hc} reduceMotion={reduceMotion} indicators={scanAnalysis?.indicators} emailText={scanContent} aiSummary={scanAnalysis?.aiSummary} />}
+            {view === "suspicious" && <SuspiciousScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} filename={scanFilename} hc={hc} indicators={scanAnalysis?.indicators} emailText={scanContent} aiSummary={scanAnalysis?.aiSummary} />}
+            {view === "safe" && <SafeScreen indicators={scanAnalysis?.indicators} onBack={() => { setView("upload"); setActiveNav("upload"); }} filename={scanFilename} hc={hc} emailText={scanContent} aiSummary={scanAnalysis?.aiSummary} />}
+            {view === "incomplete" && <IncompleteScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} onRescanned={handleScan} onSaveOnly={saveScan} beginScan={beginScan} filename={scanFilename} hc={hc} emailText={scanContent} />}
             {view === "history" && <HistoryScreen hc={hc} recentScans={recentScans} />}
             {view === "alerts" && <AlertsScreen hc={hc} />}
             {view === "settings" && <SettingsScreen settings={settings} onSettings={setSettings} hc={hc} currentUser={currentUser} onUserUpdate={setCurrentUser} onToast={showToast} />}

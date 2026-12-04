@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { sendChat, type ChatMessage } from "./ai";
+import type { Indicator, RiskTier } from "./analyzer";
 
 const SUGGESTIONS = [
   "Is it safe to click the link?",
@@ -11,10 +12,12 @@ const SUGGESTIONS = [
 const plain = (t: string) => t.replace(/\*\*/g, "").replace(/`/g, "").replace(/^\s*[*-]\s+/gm, "• ");
 
 export default function GeminiPanel({
-  emailText, summary, hc,
+  emailText, summary, rating, reasons, hc,
 }: {
   emailText: string;
   summary?: string;
+  rating: RiskTier;
+  reasons?: Indicator[];
   hc: boolean;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -44,7 +47,11 @@ export default function GeminiPanel({
     setInput("");
     setError("");
     setLoading(true);
-    const reply = await sendChat(emailText, next);
+    const reply = await sendChat(emailText, next, {
+      rating,
+      review: summary ?? "",
+      reasons: (reasons ?? []).map((r) => `${r.label}: ${r.explanation}`),
+    });
     setLoading(false);
     if (reply) {
       setMessages([...next, { role: "model", text: reply }]);

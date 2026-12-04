@@ -17,6 +17,7 @@ export type AnalysisResult = {
   indicators: Indicator[];
   checkedContent: boolean; // false if we only had a filename to go on
   aiSummary?: string; // Gemini's plain-language verdict, when available
+  aiReviewed?: boolean; // true only if Gemini's review actually came back
 };
 
 const URGENCY_PHRASES = [
@@ -47,6 +48,29 @@ function extractLinks(text: string): string[] {
 function extractSenderDomain(text: string): string | null {
   const fromMatch = text.match(/from:.*?[<@]([a-z0-9.-]+\.[a-z]{2,})/i);
   return fromMatch ? fromMatch[1].toLowerCase() : null;
+}
+
+const GIFT_CARD_PURCHASE_REQUEST = /\b(need you to|can you|could you|i want you to|please|kindly)\b.{0,60}\b(buy|purchase|get|pick up|grab)\b.{0,40}\bgift ?cards?\b/;
+const SEND_CODES_REQUEST = /\b(send|email|text|share|forward|reply with|(photo|picture)s? of)\b.{0,60}\b(codes?|pins?)\b/;
+const NEGATED_REQUEST = /\b(never|do not|don't)\s+(ever\s+)?(buy|purchase|send|share|pay)\b/;
+
+const FEE = "\\b(fee|charge|pay|payment)\\b";
+const FEE_PURPOSE = "\\b(redeliver\\w*|re-deliver\\w*|reschedul\\w*|new delivery|release|claim)\\b";
+const FEE_REQUEST = new RegExp(`${FEE}.{0,80}${FEE_PURPOSE}|${FEE_PURPOSE}.{0,80}${FEE}|\\bre-?delivery (fee|charge|payment)\\b`);
+const PARCEL_OR_PRIZE = /\b(package|parcel|delivery|shipment|prize|reward|winnings|gift card)\b/;
+const NO_FEE = /\b(no|without( a| any)?) (\w+ )?(fee|charge|payment)\b|\bfree of charge\b/;
+
+const URGENCY = /\b(act now|act (fast|today)|immediately|urgent(ly)?|within \d+ (hours?|days?)|today|tonight|expires?|final (notice|warning))\b/;
+const ACCESS_THREAT = /\b(lose|losing)\b.{0,20}\baccess\b|\b(account|access|service|mailbox)\b.{0,50}\b(suspended|locked|closed|terminated|disabled|deactivated|revoked)\b/;
+
+// Splits on sentence endings and blank lines, so a match can't span unrelated
+// sentences. Decimal points (as in "$1.99") don't end a sentence.
+function toSentences(text: string): string[] {
+  return text
+    .replace(/’/g, "'")
+    .split(/\n\s*\n|(?<=[.!?])\s+/)
+    .map((s) => s.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
 }
 
 export function analyzeContent(rawText: string, filename: string): AnalysisResult {
@@ -120,6 +144,50 @@ export function analyzeContent(rawText: string, filename: string): AnalysisResul
     });
   }
 
+  const sentences = toSentences(text);
+  const requests = sentences.filter((s) => !NEGATED_REQUEST.test(s));
+
+  // 6. Gift card purchase or code requests
+  const giftCardHit = text.includes("gift")
+    ? requests.find((s) => GIFT_CARD_PURCHASE_REQUEST.test(s) || (/gift ?cards?/.test(text) && SEND_CODES_REQUEST.test(s)))
+    : undefined;
+  if (giftCardHit) {
+    score += 35;
+    indicators.push({
+      label: "Asks you to buy gift cards or send their codes",
+      severity: "critical",
+      explanation: "Scammers ask for gift cards because the money is very hard to get back. Check with the person another way before buying anything.",
+      technical: `Matched sentence: ${giftCardHit}`,
+    });
+  }
+
+  // 7. Small fee to redeliver a package or release a prize
+  const feeHit = PARCEL_OR_PRIZE.test(text)
+    ? requests.find((s) => FEE_REQUEST.test(s) && !NO_FEE.test(s))
+    : undefined;
+  if (feeHit) {
+    score += 35;
+    indicators.push({
+      label: "Asks for a fee to deliver a package or release a prize",
+      severity: "critical",
+      explanation: "A request to pay a small fee first is a common way to steal card details. Check with the company using contact details you find yourself.",
+      technical: `Matched sentence: ${feeHit}`,
+    });
+  }
+
+  // 8. "Act now or lose access" pressure combined with a link
+  const hasLink = links.length > 0 || /\bwww\.\S+/.test(text);
+  const plainText = sentences.join(" ");
+  if (hasLink && URGENCY.test(plainText) && ACCESS_THREAT.test(plainText)) {
+    score += 30;
+    indicators.push({
+      label: "Says to act now or lose access, and includes a link",
+      severity: "critical",
+      explanation: "Threatening to cut off your access is a common way to rush you into clicking. Go to the website yourself instead of using the link.",
+      technical: "Urgent wording and a threat to your access, together with a link",
+    });
+  }
+
   const tier: RiskTier = score >= 50 ? "high-risk" : score >= 20 ? "suspicious" : "safe";
 
   return {
@@ -128,6 +196,20 @@ export function analyzeContent(rawText: string, filename: string): AnalysisResul
     indicators,
     checkedContent: rawText.trim().length > 0,
   };
+}
+
+// Drops an item whose title or explanation repeats an earlier one, ignoring
+// capitals and punctuation. The more serious severity is kept.
+function removeDuplicates(indicators: Indicator[]): Indicator[] {
+  const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const same = (a: string, b: string) => normalize(a) !== "" && normalize(a) === normalize(b);
+  const unique: Indicator[] = [];
+  for (const item of indicators) {
+    const at = unique.findIndex((u) => same(u.label, item.label) || same(u.explanation, item.explanation));
+    if (at < 0) unique.push(item);
+    else if (item.severity === "critical") unique[at] = { ...unique[at], severity: "critical" };
+  }
+  return unique;
 }
 
 // Combines the rule-based result with Gemini's opinion. The AI can raise the
@@ -143,9 +225,10 @@ export function mergeWithAi(
     tier === base.tier ? base.score : Math.max(base.score, tier === "high-risk" ? 50 : 20);
   return {
     ...base,
+    aiReviewed: true,
     tier,
     score,
     aiSummary: ai.summary && rank[ai.tier] >= rank[tier] ? ai.summary : undefined,
-    indicators: [...base.indicators, ...ai.indicators],
+    indicators: removeDuplicates([...base.indicators, ...ai.indicators]),
   };
 }

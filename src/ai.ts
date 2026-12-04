@@ -4,6 +4,7 @@ const API_BASE = (import.meta.env.VITE_API_URL ?? "http://localhost:3001").repla
 
 export type AiReview = { tier: RiskTier; summary: string; indicators: Indicator[] };
 export type ChatMessage = { role: "user" | "model"; text: string };
+export type ScanContext = { rating: RiskTier; review: string; reasons: string[] };
 
 // Asks the server for Gemini's opinion. Returns null if anything goes wrong,
 // so the normal rule-based result is still shown.
@@ -14,7 +15,7 @@ export async function fetchAiReview(text: string): Promise<AiReview | null> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(75000),
     });
     if (!res.ok) return null;
     const data = await res.json();
@@ -32,13 +33,13 @@ export async function fetchAiReview(text: string): Promise<AiReview | null> {
 }
 
 // Sends a follow-up question about the scanned email. Returns null on failure.
-export async function sendChat(text: string, messages: ChatMessage[]): Promise<string | null> {
+export async function sendChat(text: string, messages: ChatMessage[], scan: ScanContext): Promise<string | null> {
   try {
     const res = await fetch(`${API_BASE}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, messages }),
-      signal: AbortSignal.timeout(30000),
+      body: JSON.stringify({ text, messages, scan }),
+      signal: AbortSignal.timeout(75000),
     });
     if (!res.ok) return null;
     const data = await res.json();
