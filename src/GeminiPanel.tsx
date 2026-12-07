@@ -92,7 +92,7 @@ export default function GeminiPanel({
         ))}
 
         {loading && <p className="text-xs mb-2" style={{ color: textSecondary }}>Gemini is thinking…</p>}
-        {error && <p role="alert" className="text-xs mb-2 font-medium" style={{ color: "#DC2626" }}>{error}</p>}
+        {error && <p role="alert" className="text-xs mb-2 font-medium" style={{ color: hc ? "#FCA5A5" : "#DC2626" }}>{error}</p>}
         <div ref={endRef} />
       </div>
 

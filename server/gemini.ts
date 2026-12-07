@@ -11,11 +11,12 @@ export type AiReview = {
   tier: "high-risk" | "suspicious" | "safe";
   summary: string;
   indicators: AiIndicator[];
+  truncated: boolean; // true if the email was longer than Gemini was shown
 };
 
 export type ChatTurn = { role: "user" | "model"; text: string };
 
-const MAX_CHARS = 20000;
+const MAX_CHARS = 20000; // keep in step with AI_TEXT_LIMIT in src/ai.ts
 const MAX_TURNS = 12;
 const MAX_TURN_CHARS = 2000;
 
@@ -108,7 +109,7 @@ export async function reviewWithGemini(emailText: string): Promise<AiReview> {
       explanation: String(i?.explanation ?? "").slice(0, 400),
     }));
 
-  return { tier, summary: String(parsed?.summary ?? "").slice(0, 800), indicators };
+  return { tier, summary: String(parsed?.summary ?? "").slice(0, 800), indicators, truncated: emailText.length > MAX_CHARS };
 }
 
 const RATING_NAMES: Record<string, string> = {

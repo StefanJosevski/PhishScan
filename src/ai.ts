@@ -2,7 +2,10 @@ import type { Indicator, RiskTier } from "./analyzer";
 
 const API_BASE = (import.meta.env.VITE_API_URL ?? "http://localhost:3001").replace(/\/+$/, "");
 
-export type AiReview = { tier: RiskTier; summary: string; indicators: Indicator[] };
+export type AiReview = { tier: RiskTier; summary: string; indicators: Indicator[]; truncated: boolean };
+
+// The server shows Gemini only this many characters (MAX_CHARS in server/gemini.ts).
+export const AI_TEXT_LIMIT = 20000;
 export type ChatMessage = { role: "user" | "model"; text: string };
 export type ScanContext = { rating: RiskTier; review: string; reasons: string[] };
 
@@ -26,7 +29,9 @@ export async function fetchAiReview(text: string): Promise<AiReview | null> {
       explanation: String(i?.explanation ?? ""),
       technical: "Source: Gemini AI review",
     }));
-    return { tier: data.tier, summary: String(data.summary ?? ""), indicators };
+    // Checked here too, in case the server is an older version that doesn't report it.
+    const truncated = data.truncated === true || text.length > AI_TEXT_LIMIT;
+    return { tier: data.tier, summary: String(data.summary ?? ""), indicators, truncated };
   } catch {
     return null;
   }

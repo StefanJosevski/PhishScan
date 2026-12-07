@@ -104,7 +104,7 @@ const Icon = {
 function StatusBadge({ status }: { status: string }) {
   if (status === "high-risk") {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold" style={{ background: "#FEE2E2", color: "#DC2626", border: "1px solid #FECACA" }}>
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold" style={{ background: "#FEE2E2", color: "#B91C1C", border: "1px solid #FECACA" }}>
         <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#DC2626" }} aria-hidden />
         High Risk
       </span>
@@ -222,14 +222,14 @@ function Sidebar({
           </span>
           <span className="block">
             <span className="block font-bold text-base leading-tight tracking-tight" style={{ color: "white" }}>PhishScan</span>
-            <span className="block text-xs font-medium" style={{ color: hc ? "#94A3B8" : "#64748B" }}>Email Security</span>
+            <span className="block text-xs font-medium" style={{ color: "#94A3B8" }}>Email Security</span>
           </span>
         </button>
       </div>
 
       {/* Nav */}
       <nav className="flex-1 px-3 py-4 overflow-y-auto" aria-label="Main navigation">
-        <p className="px-3 mb-2 text-xs font-semibold uppercase tracking-widest" style={{ color: hc ? "#64748B" : "#475569" }}>Main</p>
+        <p className="px-3 mb-2 text-xs font-semibold uppercase tracking-widest" style={{ color: "#94A3B8" }}>Main</p>
         {NAV_ITEMS.map((item) => {
           const active = activeNav === item.id;
           return (
@@ -263,14 +263,14 @@ function Sidebar({
           )}
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold truncate" style={{ color: "white" }}>{currentUser?.name ?? "Signed out"}</p>
-            <p className="text-xs truncate" style={{ color: hc ? "#94A3B8" : "#64748B" }}>{currentUser?.role ?? ""}</p>
+            <p className="text-xs truncate" style={{ color: "#94A3B8" }}>{currentUser?.role ?? ""}</p>
           </div>
           <button
             onClick={onLogout}
             aria-label="Sign out"
             title="Sign out"
             className="flex-shrink-0 p-1.5 rounded-md transition-colors duration-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
-            style={{ color: hc ? "#94A3B8" : "#475569" }}
+            style={{ color: "#94A3B8" }}
           >
             {Icon.logout}
           </button>
@@ -291,14 +291,10 @@ function TopBar({ crumb, hc }: { crumb: string; hc: boolean }) {
         borderBottom: `1px solid ${hc ? "rgba(255,255,255,0.12)" : "#E2E8F0"}`,
       }}
     >
-      <div className="flex items-center gap-2 text-xs" style={{ color: hc ? "#94A3B8" : "#94A3B8" }}>
+      <div className="flex items-center gap-2 text-xs" style={{ color: hc ? "#94A3B8" : "#64748B" }}>
         <span style={{ color: hc ? "#CBD5E1" : undefined }}>PhishScan</span>
         <span aria-hidden style={{ color: hc ? "#64748B" : undefined }}>{Icon.chevronRight}</span>
         <span className="font-semibold" style={{ color: hc ? "white" : "#475569" }}>{crumb}</span>
-      </div>
-      <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: hc ? "rgba(37,99,235,0.2)" : "#EFF6FF", color: hc ? "#93C5FD" : "#3B82F6", border: hc ? "1px solid rgba(37,99,235,0.4)" : "1px solid #DBEAFE" }}>
-        <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block" aria-hidden />
-        Engine v3.1 &middot; Live
       </div>
     </div>
   );
@@ -411,9 +407,6 @@ function LoginScreen({ onSuccess, onMfaRequired }: { onSuccess: (user: CurrentUs
             <div className="mb-6">
               <div className="flex items-center justify-between mb-2">
                 <label htmlFor="login-password" className="block text-sm font-semibold" style={{ color: "#374151" }}>Password</label>
-                {mode === "login" && (
-                  <button type="button" className="text-xs font-medium text-blue-600 hover:underline focus:outline-none focus-visible:underline">Forgot password?</button>
-                )}
               </div>
               <div className="relative">
                 <input
@@ -433,7 +426,7 @@ function LoginScreen({ onSuccess, onMfaRequired }: { onSuccess: (user: CurrentUs
                   onClick={() => setShowPw(!showPw)}
                   aria-label={showPw ? "Hide password" : "Show password"}
                   className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                  style={{ color: "#94A3B8" }}
+                  style={{ color: "#64748B" }}
                 >
                   {showPw ? Icon.eyeOff : Icon.eye}
                 </button>
@@ -469,7 +462,7 @@ function LoginScreen({ onSuccess, onMfaRequired }: { onSuccess: (user: CurrentUs
           </p>
         </div>
 
-        <p className="text-center text-xs mt-6" style={{ color: "#94A3B8" }}>
+        <p className="text-center text-xs mt-6" style={{ color: "#64748B" }}>
           Protected by PhishScan &copy; 2026 Acme Corp. All rights reserved.
         </p>
       </div>
@@ -601,7 +594,6 @@ function MFAScreen({ userId, onSuccess, onBack }: { userId: number; onSuccess: (
               <button type="button" onClick={onBack} className="text-sm font-medium text-blue-600 hover:underline focus:outline-none focus-visible:underline flex items-center gap-1">
                 <span aria-hidden>{Icon.chevronLeft}</span> Back
               </button>
-              <button type="button" className="text-sm font-medium text-blue-600 hover:underline focus:outline-none focus-visible:underline">Resend code</button>
             </div>
           </form>
         </div>
@@ -619,9 +611,9 @@ async function runScan(content: string, filename: string, inputType: "file" | "t
   trackScanStarted(inputType);
   const baseAnalysis = analyzeContent(content, filename);
   const aiReview = await fetchAiReview(content);
-  const analysis = mergeWithAi(baseAnalysis, aiReview);
-  // Without the AI review, "no warning signs" from the local rules isn't enough to call it safe.
-  const result: ScanResult = !aiReview && analysis.tier === "safe" ? "incomplete" : analysis.tier;
+  const analysis = { ...mergeWithAi(baseAnalysis, aiReview), textTruncated: !!aiReview?.truncated };
+  // Without a full AI review, "no warning signs" isn't enough to call it safe.
+  const result: ScanResult = (!aiReview || aiReview.truncated) && analysis.tier === "safe" ? "incomplete" : analysis.tier;
   trackScanCompleted({
     risk_tier: result,
     score: analysis.score,
@@ -722,7 +714,7 @@ function UploadScreen({
             className="px-5 py-2 rounded-lg text-sm font-semibold transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             style={{
               background: tab === t ? (hc ? "#374151" : "white") : "transparent",
-              color: tab === t ? (hc ? "white" : "#0F172A") : textSecondary,
+              color: tab === t ? (hc ? "white" : "#0F172A") : (hc ? textSecondary : "#475569"),
               boxShadow: tab === t ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
             }}
           >
@@ -758,7 +750,7 @@ function UploadScreen({
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                 </div>
                 <p className="text-sm font-bold mb-1" style={{ color: "#065F46", fontFamily: "'JetBrains Mono', monospace" }}>{droppedFile.name}</p>
-                <p className="text-xs" style={{ color: "#059669" }}>File ready &mdash; click to replace</p>
+                <p className="text-xs" style={{ color: "#047857" }}>File ready &mdash; click to replace</p>
               </>
             ) : (
               <>
@@ -931,7 +923,7 @@ function ScanningScreen({
 
       <h1 className="text-xl font-bold mb-1 text-center" style={{ color: textPrimary }}>Preparing your results&hellip;</h1>
       <p className="text-sm mb-2 text-center" style={{ color: textSecondary, fontFamily: "'JetBrains Mono', monospace" }}>{filename}</p>
-      <p className="text-sm font-medium mb-8 text-center" style={{ color: "#3B82F6" }} aria-live="polite" aria-atomic>{currentStep.label}</p>
+      <p className="text-sm font-medium mb-8 text-center" style={{ color: hc ? "#3B82F6" : "#2563EB" }} aria-live="polite" aria-atomic>{currentStep.label}</p>
 
       {/* Progress bar */}
       <div className="w-full rounded-full mb-2 overflow-hidden" style={{ height: 10, background: hc ? "#374151" : "#E2E8F0" }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Results progress">
@@ -979,20 +971,31 @@ function ScanningScreen({
                 <span
                   className="text-sm"
                   style={{
-                    color: done ? (hc ? "#6EE7B7" : "#059669") : (active ? (hc ? "white" : "#0F172A") : textSecondary),
+                    color: done ? (hc ? "#6EE7B7" : "#047857") : (active ? (hc ? "white" : "#0F172A") : textSecondary),
                     fontWeight: active || done ? 600 : 400,
                     transition: reduceMotion ? "none" : "color 0.3s",
                   }}
                   aria-live={active ? "polite" : undefined}
                 >
                   {item.label}
-                  {done && <span className="ml-2 text-xs" style={{ color: hc ? "#6EE7B7" : "#10B981" }}>&#10003;</span>}
+                  {done && <span className="ml-2 text-xs" style={{ color: hc ? "#6EE7B7" : "#047857" }}>&#10003;</span>}
                 </span>
               </li>
             );
           })}
         </ul>
       </div>
+    </div>
+  );
+}
+
+function TruncatedNotice({ hc }: { hc: boolean }) {
+  return (
+    <div className="flex items-start gap-3 mb-7 px-4 py-3 rounded-xl" role="note" style={{ background: hc ? "#1F2937" : "#F8FAFC", border: `1px solid ${hc ? "#374151" : "#E2E8F0"}` }}>
+      <span className="flex-shrink-0 mt-0.5" style={{ color: hc ? "#CBD5E1" : "#475569" }} aria-hidden>{Icon.info}</span>
+      <p className="text-sm leading-relaxed" style={{ color: hc ? "#F9FAFB" : "#111827" }}>
+        This email was too long to read in full. Only the first part was checked, so there may be more warning signs.
+      </p>
     </div>
   );
 }
@@ -1041,7 +1044,7 @@ function ExpandableIndicator({
     headingColor: isRed ? (hc ? "#FCA5A5" : "#991B1B") : (hc ? "#FCD34D" : "#92400E"),
     textColor: isRed ? (hc ? "#FCA5A5" : "#7F1D1D") : (hc ? "#FCD34D" : "#78350F"),
     tagBg: isRed ? (hc ? "#7F1D1D" : "#FEE2E2") : (hc ? "#78350F" : "#FEF3C7"),
-    tagColor: isRed ? (hc ? "#FCA5A5" : "#DC2626") : (hc ? "#FCD34D" : "#B45309"),
+    tagColor: isRed ? (hc ? "#FCA5A5" : "#B91C1C") : (hc ? "#FCD34D" : "#B45309"),
     techBg: isRed ? (hc ? "#2d0000" : "#FEF2F2") : (hc ? "#2d1a00" : "#FFFAEB"),
     linkColor: isRed ? (hc ? "#F87171" : "#DC2626") : (hc ? "#FBBF24" : "#B45309"),
     dotColor: isRed ? "#DC2626" : "#D97706",
@@ -1112,8 +1115,9 @@ const INTERACTION_NEXT_STEPS: Record<string, string[]> = {
 };
 
 function HighRiskScreen({
-  onBack, filename, hc, reduceMotion, indicators, emailText, aiSummary,
+  onBack, filename, hc, reduceMotion, indicators, emailText, aiSummary, truncated,
 }: {
+  truncated?: boolean;
   onBack: () => void;
   filename: string;
   hc: boolean;
@@ -1151,7 +1155,7 @@ function HighRiskScreen({
           <div className="flex flex-wrap items-center gap-2.5 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide" style={{ background: "#DC2626", color: "white" }}>High Risk</span>
             {!!indicators?.length && (
-              <span className="text-xs font-semibold" style={{ color: hc ? "#FCA5A5" : "#DC2626" }}>{indicators.length} issue{indicators.length === 1 ? "" : "s"} found</span>
+              <span className="text-xs font-semibold" style={{ color: hc ? "#FCA5A5" : "#B91C1C" }}>{indicators.length} issue{indicators.length === 1 ? "" : "s"} found</span>
             )}
           </div>
           <h1 className="text-xl font-bold tracking-tight" style={{ color: hc ? "#FCA5A5" : "#991B1B" }}>This email is very likely a phishing attempt.</h1>
@@ -1164,6 +1168,7 @@ function HighRiskScreen({
         <span className="text-xs font-medium flex-1 truncate" style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{filename}</span>
         <span className="text-xs flex-shrink-0" style={{ color: textSecondary }}>Scanned just now</span>
       </div>
+      {truncated && <TruncatedNotice hc={hc} />}
       <GeminiPanel emailText={emailText} summary={aiSummary} rating="high-risk" reasons={indicators} hc={hc} />
 
       {/* ── Section 1: What to do ── */}
@@ -1290,8 +1295,9 @@ function HighRiskScreen({
 
 // ─── Suspicious Screen ─────────────────────────────────────────────────────────
 function SuspiciousScreen({
-  onBack, filename, hc, indicators, emailText, aiSummary,
+  onBack, filename, hc, indicators, emailText, aiSummary, truncated,
 }: {
+  truncated?: boolean;
   onBack: () => void;
   filename: string;
   hc: boolean;
@@ -1335,6 +1341,7 @@ function SuspiciousScreen({
         <span className="text-xs font-medium flex-1 truncate" style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{filename}</span>
         <span className="text-xs flex-shrink-0" style={{ color: textSecondary }}>Scanned just now</span>
       </div>
+      {truncated && <TruncatedNotice hc={hc} />}
       <GeminiPanel emailText={emailText} summary={aiSummary} rating="suspicious" reasons={indicators} hc={hc} />
 
       {/* ── Section 1: Be cautious ── */}
@@ -1472,7 +1479,7 @@ function SafeScreen({
       <button
         onClick={onBack}
         className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-xl text-sm font-bold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2"
-        style={{ background: "linear-gradient(135deg,#059669 0%,#047857 100%)", boxShadow: "0 4px 12px rgba(5,150,105,0.3)" }}
+        style={{ background: "linear-gradient(135deg,#047857 0%,#065F46 100%)", boxShadow: "0 4px 12px rgba(5,150,105,0.3)" }}
       >
         <span aria-hidden>{Icon.chevronLeft}</span> Return to Upload
       </button>
@@ -1482,8 +1489,9 @@ function SafeScreen({
 
 // ─── Check Incomplete Screen ───────────────────────────────────────────────────
 function IncompleteScreen({
-  onBack, onRescanned, onSaveOnly, beginScan, filename, hc, emailText,
+  onBack, onRescanned, onSaveOnly, beginScan, filename, hc, emailText, truncated,
 }: {
+  truncated: boolean;
   beginScan: () => () => boolean;
   onBack: () => void;
   onSaveOnly: (result: ScanResult, filename: string, analysis: AnalysisResult) => void;
@@ -1550,11 +1558,13 @@ function IncompleteScreen({
         <p className="text-sm leading-relaxed" style={{ color: textPrimary }}>
           {unreadable
             ? "We can't read the text inside this kind of file yet. Paste the email text instead, or don't open it unless you know who sent it."
+            : truncated
+            ? "This email is too long for us to check in full. Only the first part was reviewed, so we can't confirm it's safe. Don't click links or open attachments unless you're sure who sent it."
             : "Our AI review didn't finish, so we can't confirm it's safe. Don't click links or open attachments unless you're sure who sent it. Try scanning again."}
         </p>
       </div>
 
-      {!unreadable && (
+      {!unreadable && !truncated && (
         <button
           onClick={scanAgain}
           disabled={scanning}
@@ -1593,7 +1603,7 @@ function HistoryScreen({ hc, recentScans }: { hc: boolean; recentScans: { id: nu
               className="px-3.5 py-2 rounded-lg text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors duration-150"
               style={{
                 background: filter === f ? "#2563EB" : (hc ? "#374151" : "#F1F5F9"),
-                color: filter === f ? "white" : textSecondary,
+                color: filter === f ? "white" : (hc ? "#D1D5DB" : "#475569"),
               }}
             >
               {f === "all" ? "All" : f === "high-risk" ? "High Risk" : "Safe"}
@@ -1636,10 +1646,10 @@ function AlertsScreen({ hc }: { hc: boolean }) {
   const visible = ALERT_ITEMS.filter((a) => !dismissed.includes(a.id));
 
   const severityStyle = (s: string, hc: boolean) => {
-    if (s === "critical") return { bg: hc ? "#3B0000" : "#FFF5F5", border: hc ? "#7F1D1D" : "#FECACA", dot: "#DC2626", text: hc ? "#FCA5A5" : "#991B1B", label: "Critical" };
-    if (s === "high") return { bg: hc ? "#3B1500" : "#FFFBEB", border: hc ? "#78350F" : "#FDE68A", dot: "#D97706", text: hc ? "#FCD34D" : "#92400E", label: "High" };
-    if (s === "medium") return { bg: hc ? "#1e3a5f" : "#EFF6FF", border: hc ? "#1e40af" : "#BFDBFE", dot: "#3B82F6", text: hc ? "#93C5FD" : "#1D4ED8", label: "Medium" };
-    return { bg: hc ? "#1F2937" : "#F8FAFC", border: hc ? "#374151" : "#E2E8F0", dot: "#64748B", text: hc ? "#9CA3AF" : "#475569", label: "Info" };
+    if (s === "critical") return { bg: hc ? "#3B0000" : "#FFF5F5", border: hc ? "#7F1D1D" : "#FECACA", dot: "#DC2626", tag: hc ? "#FCA5A5" : "#B91C1C", text: hc ? "#FCA5A5" : "#991B1B", label: "Critical" };
+    if (s === "high") return { bg: hc ? "#3B1500" : "#FFFBEB", border: hc ? "#78350F" : "#FDE68A", dot: "#D97706", tag: hc ? "#FCD34D" : "#92400E", text: hc ? "#FCD34D" : "#92400E", label: "High" };
+    if (s === "medium") return { bg: hc ? "#1e3a5f" : "#EFF6FF", border: hc ? "#1e40af" : "#BFDBFE", dot: "#3B82F6", tag: hc ? "#93C5FD" : "#1D4ED8", text: hc ? "#93C5FD" : "#1D4ED8", label: "Medium" };
+    return { bg: hc ? "#1F2937" : "#F8FAFC", border: hc ? "#374151" : "#E2E8F0", dot: "#64748B", tag: hc ? "#9CA3AF" : "#475569", text: hc ? "#9CA3AF" : "#475569", label: "Info" };
   };
 
   return (
@@ -1672,8 +1682,8 @@ function AlertsScreen({ hc }: { hc: boolean }) {
                 </div>
                 <p className="text-xs leading-relaxed" style={{ color: s.text }}>{alert.detail}</p>
                 <div className="flex items-center gap-2 mt-2">
-                  <span className="px-2 py-0.5 rounded-md text-xs font-bold uppercase tracking-wide" style={{ background: `${s.dot}22`, color: s.dot }}>{s.label}</span>
-                  {!alert.read && <span className="text-xs font-semibold" style={{ color: s.dot }}>New</span>}
+                  <span className="px-2 py-0.5 rounded-md text-xs font-bold uppercase tracking-wide" style={{ background: `${s.dot}22`, color: s.tag }}>{s.label}</span>
+                  {!alert.read && <span className="text-xs font-semibold" style={{ color: s.tag }}>New</span>}
                 </div>
               </div>
             </div>
@@ -1691,6 +1701,24 @@ function AlertsScreen({ hc }: { hc: boolean }) {
 }
 
 // ─── Settings Screen ───────────────────────────────────────────────────────────
+// Defined outside SettingsScreen: a component defined inside another one is
+// recreated on every render, which makes inputs inside it lose focus while typing.
+function Section({ title, hc, children }: { title: string; hc: boolean; children: React.ReactNode }) {
+  const borderColor = hc ? "#374151" : "#E2E8F0";
+  return (
+    <div className="rounded-2xl overflow-hidden mb-6" style={{ border: `1px solid ${borderColor}`, background: hc ? "#1F2937" : "white" }}>
+      <div className="px-6 py-4" style={{ borderBottom: `1px solid ${borderColor}`, background: hc ? "#111827" : "#F8FAFC" }}>
+        <h2 className="text-xs font-bold uppercase tracking-widest" style={{ color: hc ? "#9CA3AF" : "#64748B" }}>{title}</h2>
+      </div>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+function Row({ hc, children }: { hc: boolean; children: React.ReactNode }) {
+  return <div className="px-6 py-5" style={{ borderTop: `1px solid ${hc ? "#374151" : "#E2E8F0"}` }}>{children}</div>;
+}
+
 function SettingsScreen({
   settings, onSettings, hc, currentUser, onUserUpdate, onToast,
 }: {
@@ -1840,19 +1868,6 @@ function SettingsScreen({
     }
   };
 
-  const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <div className="rounded-2xl overflow-hidden mb-6" style={{ border: `1px solid ${borderColor}`, background: cardBg }}>
-      <div className="px-6 py-4" style={{ borderBottom: `1px solid ${borderColor}`, background: hc ? "#111827" : "#F8FAFC" }}>
-        <h2 className="text-xs font-bold uppercase tracking-widest" style={{ color: textSecondary }}>{title}</h2>
-      </div>
-      <div>{children}</div>
-    </div>
-  );
-
-  const Row = ({ children }: { children: React.ReactNode }) => (
-    <div className="px-6 py-5" style={{ borderTop: `1px solid ${borderColor}` }}>{children}</div>
-  );
-
   return (
     <div className="max-w-2xl mx-auto px-8 py-10">
       <div className="mb-8">
@@ -1860,7 +1875,7 @@ function SettingsScreen({
         <p className="text-sm" style={{ color: textSecondary }}>Personalise PhishScan to meet your accessibility and display preferences.</p>
       </div>
 
-      <Section title="Accessibility — Text Size">
+      <Section hc={hc} title="Accessibility — Text Size">
         <div className="px-6 py-5">
           <p className="text-sm font-semibold mb-1" style={{ color: textPrimary }}>Text size</p>
           <p className="text-xs mb-4" style={{ color: textSecondary }}>Adjust the base font size across the entire application. Changes apply instantly.</p>
@@ -1876,8 +1891,8 @@ function SettingsScreen({
                   background: settings.fontSize === val ? (hc ? "rgba(37,99,235,0.15)" : "#EFF6FF") : "transparent",
                 }}
               >
-                <span className="font-bold mb-1" style={{ fontSize: val === "standard" ? 15 : val === "large" ? 18 : 22, color: settings.fontSize === val ? "#2563EB" : textPrimary }}>Aa</span>
-                <span className="text-xs font-semibold" style={{ color: settings.fontSize === val ? "#2563EB" : textPrimary }}>{label}</span>
+                <span className="font-bold mb-1" style={{ fontSize: val === "standard" ? 15 : val === "large" ? 18 : 22, color: settings.fontSize === val ? (hc ? "#93C5FD" : "#2563EB") : textPrimary }}>Aa</span>
+                <span className="text-xs font-semibold" style={{ color: settings.fontSize === val ? (hc ? "#93C5FD" : "#2563EB") : textPrimary }}>{label}</span>
                 <span className="text-xs mt-0.5" style={{ color: textSecondary, fontFamily: "'JetBrains Mono', monospace" }}>{desc}</span>
               </button>
             ))}
@@ -1885,8 +1900,8 @@ function SettingsScreen({
         </div>
       </Section>
 
-      <Section title="Accessibility — Display">
-        <Row>
+      <Section hc={hc} title="Accessibility — Display">
+        <Row hc={hc}>
           <div className="flex items-start justify-between gap-8">
             <div>
               <p className="text-sm font-semibold mb-1" style={{ color: textPrimary }}>High Contrast Mode</p>
@@ -1895,7 +1910,7 @@ function SettingsScreen({
             <Toggle checked={settings.highContrast} onChange={(v) => onSettings({ ...settings, highContrast: v })} label="High Contrast Mode" />
           </div>
         </Row>
-        <Row>
+        <Row hc={hc}>
           <div className="flex items-start justify-between gap-8">
             <div>
               <p className="text-sm font-semibold mb-1" style={{ color: textPrimary }}>Reduce Motion</p>
@@ -1906,8 +1921,8 @@ function SettingsScreen({
         </Row>
       </Section>
 
-      <Section title="Account">
-        <Row>
+      <Section hc={hc} title="Account">
+        <Row hc={hc}>
           {!editingProfile ? (
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -1926,7 +1941,7 @@ function SettingsScreen({
               <button
                 onClick={startEditing}
                 className="px-4 py-2 rounded-lg text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                style={{ background: hc ? "#374151" : "#F1F5F9", color: textSecondary, border: `1px solid ${borderColor}` }}
+                style={{ background: hc ? "#374151" : "#F1F5F9", color: hc ? "#D1D5DB" : "#475569", border: `1px solid ${borderColor}` }}
               >
                 Edit profile
               </button>
@@ -1981,7 +1996,7 @@ function SettingsScreen({
                   onClick={() => setEditingProfile(false)}
                   disabled={savingProfile}
                   className="px-4 py-2 rounded-lg text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                  style={{ background: hc ? "#374151" : "#F1F5F9", color: textSecondary, border: `1px solid ${borderColor}` }}
+                  style={{ background: hc ? "#374151" : "#F1F5F9", color: hc ? "#D1D5DB" : "#475569", border: `1px solid ${borderColor}` }}
                 >
                   Cancel
                 </button>
@@ -1997,7 +2012,7 @@ function SettingsScreen({
             </div>
           )}
         </Row>
-        <Row>
+        <Row hc={hc}>
           {!mfaSettingUp ? (
             <div className="flex items-center justify-between">
               <div>
@@ -2008,14 +2023,14 @@ function SettingsScreen({
               </div>
               {currentUser?.totpEnabled ? (
                 <div className="flex items-center gap-3">
-                  <span className="flex items-center gap-1.5 text-xs font-bold" style={{ color: "#059669" }}>
+                  <span className="flex items-center gap-1.5 text-xs font-bold" style={{ color: "#047857" }}>
                     <span aria-hidden>{Icon.check}</span> Active
                   </span>
                   <button
                     onClick={disableMfa}
                     disabled={mfaBusy}
                     className="px-3 py-1.5 rounded-lg text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                    style={{ background: hc ? "#374151" : "#F1F5F9", color: textSecondary, border: `1px solid ${borderColor}` }}
+                    style={{ background: hc ? "#374151" : "#F1F5F9", color: hc ? "#D1D5DB" : "#475569", border: `1px solid ${borderColor}` }}
                   >
                     Disable
                   </button>
@@ -2069,7 +2084,7 @@ function SettingsScreen({
                   onClick={() => { setMfaSettingUp(false); setMfaError(""); }}
                   disabled={mfaBusy}
                   className="px-4 py-2 rounded-lg text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                  style={{ background: hc ? "#374151" : "#F1F5F9", color: textSecondary, border: `1px solid ${borderColor}` }}
+                  style={{ background: hc ? "#374151" : "#F1F5F9", color: hc ? "#D1D5DB" : "#475569", border: `1px solid ${borderColor}` }}
                 >
                   Cancel
                 </button>
@@ -2087,20 +2102,8 @@ function SettingsScreen({
         </Row>
       </Section>
 
-      <Section title="About">
-        <Row>
-          <div className="flex items-center justify-between">
-            <p className="text-sm" style={{ color: textSecondary }}>PhishScan version</p>
-            <span className="text-xs font-semibold" style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>3.1.0</span>
-          </div>
-        </Row>
-        <Row>
-          <div className="flex items-center justify-between">
-            <p className="text-sm" style={{ color: textSecondary }}>Engine definitions</p>
-            <span className="text-xs font-semibold" style={{ fontFamily: "'JetBrains Mono', monospace", color: "#059669" }}>Up to date (11 Sep 2026)</span>
-          </div>
-        </Row>
-        <Row>
+      <Section hc={hc} title="About">
+        <Row hc={hc}>
           <div className="flex items-center gap-4">
             {shareQrDataUrl && (
               <img src={shareQrDataUrl} alt="QR code linking to this PhishScan instance" style={{ width: 96, height: 96, border: `1px solid ${borderColor}`, borderRadius: 8 }} />
@@ -2275,10 +2278,10 @@ export default function App() {
             <TopBar crumb={crumbMap[view]} hc={hc} />
             {view === "upload" && <UploadScreen onScan={handleScan} beginScan={beginScan} hc={hc} reduceMotion={reduceMotion} recentScans={recentScans} />}
             {view === "scanning" && <ScanningScreen checkedContent={scanAnalysis?.checkedContent ?? false} aiReviewed={scanAnalysis?.aiReviewed ?? false} filename={scanFilename} onDone={handleScanDone} reduceMotion={reduceMotion} hc={hc} />}
-            {view === "high-risk" && <HighRiskScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} filename={scanFilename} hc={hc} reduceMotion={reduceMotion} indicators={scanAnalysis?.indicators} emailText={scanContent} aiSummary={scanAnalysis?.aiSummary} />}
-            {view === "suspicious" && <SuspiciousScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} filename={scanFilename} hc={hc} indicators={scanAnalysis?.indicators} emailText={scanContent} aiSummary={scanAnalysis?.aiSummary} />}
+            {view === "high-risk" && <HighRiskScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} filename={scanFilename} hc={hc} reduceMotion={reduceMotion} indicators={scanAnalysis?.indicators} truncated={scanAnalysis?.textTruncated} emailText={scanContent} aiSummary={scanAnalysis?.aiSummary} />}
+            {view === "suspicious" && <SuspiciousScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} filename={scanFilename} hc={hc} indicators={scanAnalysis?.indicators} truncated={scanAnalysis?.textTruncated} emailText={scanContent} aiSummary={scanAnalysis?.aiSummary} />}
             {view === "safe" && <SafeScreen indicators={scanAnalysis?.indicators} onBack={() => { setView("upload"); setActiveNav("upload"); }} filename={scanFilename} hc={hc} emailText={scanContent} aiSummary={scanAnalysis?.aiSummary} />}
-            {view === "incomplete" && <IncompleteScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} onRescanned={handleScan} onSaveOnly={saveScan} beginScan={beginScan} filename={scanFilename} hc={hc} emailText={scanContent} />}
+            {view === "incomplete" && <IncompleteScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} onRescanned={handleScan} onSaveOnly={saveScan} beginScan={beginScan} filename={scanFilename} hc={hc} emailText={scanContent} truncated={!!scanAnalysis?.textTruncated} />}
             {view === "history" && <HistoryScreen hc={hc} recentScans={recentScans} />}
             {view === "alerts" && <AlertsScreen hc={hc} />}
             {view === "settings" && <SettingsScreen settings={settings} onSettings={setSettings} hc={hc} currentUser={currentUser} onUserUpdate={setCurrentUser} onToast={showToast} />}
