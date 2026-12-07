@@ -18,6 +18,7 @@ export type AnalysisResult = {
   checkedContent: boolean; // false if we only had a filename to go on
   aiSummary?: string; // Gemini's plain-language verdict, when available
   aiReviewed?: boolean; // true only if Gemini's review actually came back
+  textTruncated?: boolean; // true if the AI only saw the first part of a long email
 };
 
 const URGENCY_PHRASES = [
@@ -38,16 +39,55 @@ const SUSPICIOUS_LINK_PATTERNS = [
   /-secure\.(net|com|info)/i, /paypa1/i, /amaz0n/i, /micros0ft/i,
 ];
 
-const KNOWN_BRANDS = ["paypal", "amazon", "microsoft", "apple", "google", "bank of america", "wells fargo", "chase", "netflix", "docusign"];
+// Brands people often impersonate, with the web addresses their email really comes from.
+const BRANDS: { name: string; words: string[]; domains: string[] }[] = [
+  { name: "PayPal", words: ["paypal"], domains: ["paypal.com", "paypal.co.uk"] },
+  { name: "Amazon", words: ["amazon"], domains: ["amazon.com", "amazon.co.uk", "amazon.ca", "amazon.de", "amazonses.com"] },
+  { name: "Microsoft", words: ["microsoft"], domains: ["microsoft.com", "microsoftonline.com", "office.com", "outlook.com", "live.com"] },
+  { name: "Apple", words: ["apple"], domains: ["apple.com", "icloud.com"] },
+  { name: "Google", words: ["google"], domains: ["google.com"] },
+  { name: "Bank of America", words: ["bank of america", "bankofamerica"], domains: ["bankofamerica.com", "bofa.com"] },
+  { name: "Wells Fargo", words: ["wells fargo", "wellsfargo"], domains: ["wellsfargo.com"] },
+  { name: "Chase", words: ["chase"], domains: ["chase.com", "jpmorgan.com"] },
+  { name: "Netflix", words: ["netflix"], domains: ["netflix.com"] },
+  { name: "DocuSign", words: ["docusign"], domains: ["docusign.com", "docusign.net"] },
+];
+
+// Words scammers add to a brand name in a fake address, as in "paypal-account-team.com".
+const LOOKALIKE_EXTRAS = /^(support|secure|security|account|accounts|login|signin|verify|verification|service|services|help|team|billing|update|alert|alerts|online|notice|mail|info|payments?)+$/;
 
 function extractLinks(text: string): string[] {
   const matches = text.match(/https?:\/\/[^\s"'<>]+/gi);
   return matches ?? [];
 }
 
-function extractSenderDomain(text: string): string | null {
-  const fromMatch = text.match(/from:.*?[<@]([a-z0-9.-]+\.[a-z]{2,})/i);
-  return fromMatch ? fromMatch[1].toLowerCase() : null;
+// Reads the first "From:" line, e.g. "PayPal Security <service@paypal.com>".
+function extractSender(text: string): { name: string; domain: string } | null {
+  const line = text.match(/^\s*from:\s*(.+)$/im)?.[1];
+  if (!line) return null;
+  const domain = line.match(/@([a-z0-9.-]+\.[a-z]{2,})/i)?.[1].toLowerCase();
+  if (!domain) return null;
+  const name = line.replace(/<[^>]*>/g, " ").replace(/\S+@\S+/g, " ").replace(/["']/g, " ").trim().toLowerCase();
+  return { name, domain };
+}
+
+// Undoes common letter swaps, so "paypa1" and "micros0ft" read as the real names.
+const unswap = (s: string) => s.replace(/0/g, "o").replace(/1/g, "l").replace(/3/g, "e").replace(/5/g, "s");
+
+const isRealDomain = (domain: string, real: string[]) => real.some((d) => domain === d || domain.endsWith("." + d));
+
+// Which brand, if any, the sender's name or address claims to be. Mentions in the
+// body (a normal "Google Meet" link, for example) don't count.
+function claimedBrand(sender: { name: string; domain: string }) {
+  return BRANDS.find((b) => {
+    const inName = b.words.some((w) => new RegExp(`\\b${w}\\b`).test(sender.name));
+    const parts = unswap(sender.domain).split(/[.-]/);
+    const inAddress = b.words.some((w) => {
+      const word = w.replace(/\s+/g, "");
+      return parts.some((p) => p === word || (p.startsWith(word) && LOOKALIKE_EXTRAS.test(p.slice(word.length))));
+    });
+    return inName || inAddress;
+  });
 }
 
 const GIFT_CARD_PURCHASE_REQUEST = /\b(need you to|can you|could you|i want you to|please|kindly)\b.{0,60}\b(buy|purchase|get|pick up|grab)\b.{0,40}\bgift ?cards?\b/;
@@ -117,20 +157,17 @@ export function analyzeContent(rawText: string, filename: string): AnalysisResul
     score += 5;
   }
 
-  // 4. Sender domain vs. mentioned brand mismatch
-  const senderDomain = extractSenderDomain(rawText);
-  const mentionedBrand = KNOWN_BRANDS.find((b) => text.includes(b));
-  if (senderDomain && mentionedBrand) {
-    const brandSlug = mentionedBrand.replace(/\s+/g, "");
-    if (!senderDomain.includes(brandSlug.slice(0, 5))) {
-      score += 30;
-      indicators.push({
-        label: "Sender domain doesn't match the company mentioned",
-        severity: "critical",
-        explanation: `This message claims to be from ${mentionedBrand}, but the sending address doesn't match ${mentionedBrand}'s real domain.`,
-        technical: `Sender domain: ${senderDomain} — mentioned brand: ${mentionedBrand}`,
-      });
-    }
+  // 4. Sender claims to be a known company but isn't using its real address
+  const sender = extractSender(rawText);
+  const brand = sender ? claimedBrand(sender) : undefined;
+  if (sender && brand && !isRealDomain(sender.domain, brand.domains)) {
+    score += 30;
+    indicators.push({
+      label: `Sender claims to be ${brand.name}, but the address isn't ${brand.name}'s`,
+      severity: "critical",
+      explanation: `The sender's name or address says ${brand.name}, but the email didn't come from a web address ${brand.name} uses. Scammers make addresses that look similar.`,
+      technical: `Sender address ends in: ${sender.domain}. Real ${brand.name} addresses: ${brand.domains.join(", ")}`,
+    });
   }
 
   // 5. Suspicious attachment extension in filename
