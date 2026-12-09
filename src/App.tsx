@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { analyzeContent, mergeWithAi, type AnalysisResult, type Indicator } from "./analyzer";
 import { fetchAiReview } from "./ai";
 import GeminiPanel from "./GeminiPanel";
+import { pastedScanName } from "./scanName";
 import { trackScanStarted, trackScanCompleted } from "./analytics";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -607,9 +608,12 @@ function MFAScreen({ userId, onSuccess, onBack }: { userId: number; onSuccess: (
 const READABLE_TYPES = [".eml", ".msg", ".txt"];
 const isReadableFile = (filename: string) => READABLE_TYPES.some((ext) => filename.toLowerCase().endsWith(ext));
 
-async function runScan(content: string, filename: string, inputType: "file" | "text") {
+type ScanInputType = "file" | "text";
+
+async function runScan(content: string, filename: string, inputType: ScanInputType) {
   trackScanStarted(inputType);
-  const baseAnalysis = analyzeContent(content, filename);
+  // A pasted email's name comes from its subject, not a real file, so skip filename checks.
+  const baseAnalysis = analyzeContent(content, inputType === "file" ? filename : "");
   const aiReview = await fetchAiReview(content);
   const analysis = { ...mergeWithAi(baseAnalysis, aiReview), textTruncated: !!aiReview?.truncated };
   // Without a full AI review, "no warning signs" isn't enough to call it safe.
@@ -628,7 +632,7 @@ function UploadScreen({
   onScan, beginScan, hc, reduceMotion, recentScans,
 }: {
   beginScan: () => () => boolean;
-  onScan: (result: ScanResult, filename: string, analysis: AnalysisResult, content: string) => void;
+  onScan: (result: ScanResult, filename: string, analysis: AnalysisResult, content: string, inputType: ScanInputType) => void;
   hc: boolean;
   reduceMotion: boolean;
   recentScans: { id: number; name: string; status: string; time: string }[];
@@ -674,10 +678,11 @@ function UploadScreen({
     setScanning(true);
     const stillSignedIn = beginScan();
     let content = "";
-    let filename = "pasted-content.txt";
+    let filename = "";
 
     if (tab === "text") {
       content = pasteText;
+      filename = pastedScanName(pasteText);
     } else if (droppedFile) {
       filename = droppedFile.name;
       if (isReadableFile(filename)) {
@@ -688,10 +693,11 @@ function UploadScreen({
       // and AnalysisResult.checkedContent will be false.
     }
 
-    const { result, analysis } = await runScan(content, filename, tab === "text" ? "text" : "file");
+    const inputType: ScanInputType = tab === "text" ? "text" : "file";
+    const { result, analysis } = await runScan(content, filename, inputType);
     if (!stillSignedIn()) return;
     setScanning(false);
-    onScan(result, filename, analysis, content);
+    onScan(result, filename, analysis, content, inputType);
   };
 
   const canScan = (tab === "file" && droppedFile) || (tab === "text" && pasteText.trim().length > 0);
@@ -835,7 +841,7 @@ function UploadScreen({
               style={{ borderTop: i > 0 ? `1px solid ${hc ? "#1F2937" : "#F1F5F9"}` : "none", background: cardBg }}
             >
               <span className="flex items-center justify-center rounded-lg flex-shrink-0" style={{ width: 32, height: 32, background: hc ? "#374151" : "#F8FAFC" }} aria-hidden>{Icon.file}</span>
-              <span className="flex-1 text-xs font-medium truncate" style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{scan.name}</span>
+              <span className="flex-1 min-w-0 text-xs font-medium truncate" title={scan.name} style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{scan.name}</span>
               <StatusBadge status={scan.status} />
               <span className="text-xs flex-shrink-0" style={{ color: textSecondary }}>{scan.time}</span>
             </div>
@@ -922,7 +928,7 @@ function ScanningScreen({
       </div>
 
       <h1 className="text-xl font-bold mb-1 text-center" style={{ color: textPrimary }}>Preparing your results&hellip;</h1>
-      <p className="text-sm mb-2 text-center" style={{ color: textSecondary, fontFamily: "'JetBrains Mono', monospace" }}>{filename}</p>
+      <p className="text-sm mb-2 text-center truncate max-w-full" title={filename} style={{ color: textSecondary, fontFamily: "'JetBrains Mono', monospace" }}>{filename}</p>
       <p className="text-sm font-medium mb-8 text-center" style={{ color: hc ? "#3B82F6" : "#2563EB" }} aria-live="polite" aria-atomic>{currentStep.label}</p>
 
       {/* Progress bar */}
@@ -1005,14 +1011,14 @@ const NO_REASONS_TEXT = "We found some warning signs, but couldn't list them. Be
 
 // ─── Shared: Copy report ─────────────────────────────────────────────────────
 // Copies a plain-text summary to the clipboard. Nothing is sent anywhere.
-function useCopyReport(rating: string, indicators?: Indicator[]) {
+function useCopyReport(rating: string, scanName: string, indicators?: Indicator[]) {
   const [copyMessage, setCopyMessage] = useState("");
 
   const copyReport = async () => {
     const reasons = indicators?.length
       ? indicators.map((i) => `- ${i.label}: ${i.explanation}`)
       : ["- No specific reasons could be listed."];
-    const report = ["PhishScan report", `Rating: ${rating}`, `Date: ${new Date().toLocaleString()}`, "Reasons:", ...reasons].join("\n");
+    const report = ["PhishScan report", `Scan: ${scanName}`, `Rating: ${rating}`, `Date: ${new Date().toLocaleString()}`, "Reasons:", ...reasons].join("\n");
     try {
       await navigator.clipboard.writeText(report);
       setCopyMessage("Copied");
@@ -1126,7 +1132,7 @@ function HighRiskScreen({
   emailText: string;
   aiSummary?: string;
 }) {
-  const { copyReport, copyMessage } = useCopyReport("High Risk", indicators);
+  const { copyReport, copyMessage } = useCopyReport("High Risk", filename, indicators);
   const [interaction, setInteraction] = useState<InteractionChoice>(null);
   const textPrimary = hc ? "#F9FAFB" : "#111827";
   const textSecondary = hc ? "#9CA3AF" : "#64748B";
@@ -1165,7 +1171,7 @@ function HighRiskScreen({
       {/* File row */}
       <div className="flex items-center gap-3 mb-7 px-4 py-3 rounded-xl" style={{ background: hc ? "#1F2937" : "#F8FAFC", border: `1px solid ${borderColor}` }}>
         <span aria-hidden style={{ color: textSecondary }}>{Icon.file}</span>
-        <span className="text-xs font-medium flex-1 truncate" style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{filename}</span>
+        <span className="text-xs font-medium flex-1 min-w-0 truncate" title={filename} style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{filename}</span>
         <span className="text-xs flex-shrink-0" style={{ color: textSecondary }}>Scanned just now</span>
       </div>
       {truncated && <TruncatedNotice hc={hc} />}
@@ -1305,7 +1311,7 @@ function SuspiciousScreen({
   emailText: string;
   aiSummary?: string;
 }) {
-  const { copyReport, copyMessage } = useCopyReport("Suspicious", indicators);
+  const { copyReport, copyMessage } = useCopyReport("Suspicious", filename, indicators);
   const textPrimary = hc ? "#F9FAFB" : "#111827";
   const textSecondary = hc ? "#9CA3AF" : "#64748B";
   const borderColor = hc ? "#374151" : "#E2E8F0";
@@ -1338,7 +1344,7 @@ function SuspiciousScreen({
       {/* File row */}
       <div className="flex items-center gap-3 mb-7 px-4 py-3 rounded-xl" style={{ background: hc ? "#1F2937" : "#F8FAFC", border: `1px solid ${borderColor}` }}>
         <span aria-hidden style={{ color: textSecondary }}>{Icon.file}</span>
-        <span className="text-xs font-medium flex-1 truncate" style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{filename}</span>
+        <span className="text-xs font-medium flex-1 min-w-0 truncate" title={filename} style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{filename}</span>
         <span className="text-xs flex-shrink-0" style={{ color: textSecondary }}>Scanned just now</span>
       </div>
       {truncated && <TruncatedNotice hc={hc} />}
@@ -1453,7 +1459,7 @@ function SafeScreen({
       {/* File row */}
       <div className="flex items-center gap-3 mb-7 px-4 py-3 rounded-xl" style={{ background: hc ? "#1F2937" : "#F8FAFC", border: `1px solid ${borderColor}` }}>
         <span aria-hidden style={{ color: textSecondary }}>{Icon.file}</span>
-        <span className="text-xs font-medium flex-1 truncate" style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{filename}</span>
+        <span className="text-xs font-medium flex-1 min-w-0 truncate" title={filename} style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{filename}</span>
         <span className="text-xs flex-shrink-0" style={{ color: textSecondary }}>Scanned just now</span>
       </div>
       <GeminiPanel emailText={emailText} summary={aiSummary} rating="safe" reasons={indicators} hc={hc} />
@@ -1489,13 +1495,14 @@ function SafeScreen({
 
 // ─── Check Incomplete Screen ───────────────────────────────────────────────────
 function IncompleteScreen({
-  onBack, onRescanned, onSaveOnly, beginScan, filename, hc, emailText, truncated,
+  onBack, onRescanned, onSaveOnly, beginScan, filename, inputType, hc, emailText, truncated,
 }: {
+  inputType: ScanInputType;
   truncated: boolean;
   beginScan: () => () => boolean;
   onBack: () => void;
   onSaveOnly: (result: ScanResult, filename: string, analysis: AnalysisResult) => void;
-  onRescanned: (result: ScanResult, filename: string, analysis: AnalysisResult, content: string) => void;
+  onRescanned: (result: ScanResult, filename: string, analysis: AnalysisResult, content: string, inputType: ScanInputType) => void;
   filename: string;
   hc: boolean;
   emailText: string;
@@ -1511,11 +1518,10 @@ function IncompleteScreen({
   const borderColor = hc ? "#374151" : "#E2E8F0";
   const panelBg = hc ? "#1F2937" : "#F8FAFC";
 
-  const unreadable = !isReadableFile(filename);
+  const unreadable = inputType === "file" && !isReadableFile(filename);
 
   const scanAgain = async () => {
     setScanning(true);
-    const inputType = filename === "pasted-content.txt" ? "text" : "file";
     const stillSignedIn = beginScan();
     const { result, analysis } = await runScan(emailText, filename, inputType);
     if (!stillSignedIn()) return;
@@ -1525,7 +1531,7 @@ function IncompleteScreen({
       return;
     }
     setScanning(false);
-    onRescanned(result, filename, analysis, emailText);
+    onRescanned(result, filename, analysis, emailText, inputType);
   };
 
   return (
@@ -1550,7 +1556,7 @@ function IncompleteScreen({
       {/* File row */}
       <div className="flex items-center gap-3 mb-7 px-4 py-3 rounded-xl" style={{ background: panelBg, border: `1px solid ${borderColor}` }}>
         <span aria-hidden style={{ color: textSecondary }}>{Icon.file}</span>
-        <span className="text-xs font-medium flex-1 truncate" style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{filename}</span>
+        <span className="text-xs font-medium flex-1 min-w-0 truncate" title={filename} style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{filename}</span>
         <span className="text-xs flex-shrink-0" style={{ color: textSecondary }}>Scanned just now</span>
       </div>
 
@@ -1580,7 +1586,7 @@ function IncompleteScreen({
 
 // ─── Scan History Screen ───────────────────────────────────────────────────────
 function HistoryScreen({ hc, recentScans }: { hc: boolean; recentScans: { id: number; name: string; status: string; time: string }[] }) {
-  const [filter, setFilter] = useState<"all" | "high-risk" | "safe">("all");
+  const [filter, setFilter] = useState<"all" | "high-risk" | "suspicious" | "safe" | "incomplete">("all");
   const textPrimary = hc ? "#F9FAFB" : "#111827";
   const textSecondary = hc ? "#9CA3AF" : "#64748B";
   const cardBg = hc ? "#1F2937" : "white";
@@ -1595,7 +1601,7 @@ function HistoryScreen({ hc, recentScans }: { hc: boolean; recentScans: { id: nu
           <p className="text-sm" style={{ color: textSecondary }}>All previous scans from your account, most recent first.</p>
         </div>
         <div className="flex gap-2">
-          {(["all", "high-risk", "safe"] as const).map((f) => (
+          {(["all", "high-risk", "suspicious", "safe", "incomplete"] as const).map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
@@ -1606,7 +1612,7 @@ function HistoryScreen({ hc, recentScans }: { hc: boolean; recentScans: { id: nu
                 color: filter === f ? "white" : (hc ? "#D1D5DB" : "#475569"),
               }}
             >
-              {f === "all" ? "All" : f === "high-risk" ? "High Risk" : "Safe"}
+              {f === "all" ? "All" : f === "high-risk" ? "High Risk" : f === "suspicious" ? "Suspicious" : f === "safe" ? "Safe" : "Incomplete"}
             </button>
           ))}
         </div>
@@ -1620,8 +1626,8 @@ function HistoryScreen({ hc, recentScans }: { hc: boolean; recentScans: { id: nu
           <div key={item.id} className="grid px-5 py-4 items-center" style={{ gridTemplateColumns: "1fr auto auto", gap: "1rem", background: cardBg, borderTop: i > 0 ? `1px solid ${hc ? "#111827" : "#F8FAFC"}` : "none" }}>
             <div className="flex items-center gap-3 min-w-0">
               <span className="flex items-center justify-center rounded-lg flex-shrink-0" style={{ width: 32, height: 32, background: hc ? "#374151" : "#F1F5F9" }} aria-hidden>{Icon.file}</span>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold truncate" style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{item.name}</p>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold truncate" title={item.name} style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{item.name}</p>
               </div>
             </div>
             <StatusBadge status={item.status} />
@@ -2129,6 +2135,7 @@ export default function App() {
   const [activeNav, setActiveNav] = useState("upload");
   const [scanResult, setScanResult] = useState<ScanResult>("high-risk");
   const [scanFilename, setScanFilename] = useState("upload.txt");
+  const [scanInputType, setScanInputType] = useState<ScanInputType>("file");
   const [scanAnalysis, setScanAnalysis] = useState<AnalysisResult | null>(null);
   const [scanContent, setScanContent] = useState("");
   const [toast, setToast] = useState<{ msg: string; type: "success" | "error" | "info" } | null>(null);
@@ -2194,8 +2201,9 @@ export default function App() {
     }
   };
 
-  const handleScan = (result: ScanResult, filename: string, analysis: AnalysisResult, content: string) => {
+  const handleScan = (result: ScanResult, filename: string, analysis: AnalysisResult, content: string, inputType: ScanInputType) => {
     saveScan(result, filename, analysis);
+    setScanInputType(inputType);
     setScanContent(content);
     setScanResult(result);
     setScanFilename(filename);
@@ -2281,7 +2289,7 @@ export default function App() {
             {view === "high-risk" && <HighRiskScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} filename={scanFilename} hc={hc} reduceMotion={reduceMotion} indicators={scanAnalysis?.indicators} truncated={scanAnalysis?.textTruncated} emailText={scanContent} aiSummary={scanAnalysis?.aiSummary} />}
             {view === "suspicious" && <SuspiciousScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} filename={scanFilename} hc={hc} indicators={scanAnalysis?.indicators} truncated={scanAnalysis?.textTruncated} emailText={scanContent} aiSummary={scanAnalysis?.aiSummary} />}
             {view === "safe" && <SafeScreen indicators={scanAnalysis?.indicators} onBack={() => { setView("upload"); setActiveNav("upload"); }} filename={scanFilename} hc={hc} emailText={scanContent} aiSummary={scanAnalysis?.aiSummary} />}
-            {view === "incomplete" && <IncompleteScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} onRescanned={handleScan} onSaveOnly={saveScan} beginScan={beginScan} filename={scanFilename} hc={hc} emailText={scanContent} truncated={!!scanAnalysis?.textTruncated} />}
+            {view === "incomplete" && <IncompleteScreen onBack={() => { setView("upload"); setActiveNav("upload"); }} onRescanned={handleScan} onSaveOnly={saveScan} beginScan={beginScan} filename={scanFilename} inputType={scanInputType} hc={hc} emailText={scanContent} truncated={!!scanAnalysis?.textTruncated} />}
             {view === "history" && <HistoryScreen hc={hc} recentScans={recentScans} />}
             {view === "alerts" && <AlertsScreen hc={hc} />}
             {view === "settings" && <SettingsScreen settings={settings} onSettings={setSettings} hc={hc} currentUser={currentUser} onUserUpdate={setCurrentUser} onToast={showToast} />}
