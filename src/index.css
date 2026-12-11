@@ -27,3 +27,163 @@ body,
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.5);
 }
+
+/* ─── Phones (below 768px) ───────────────────────────────────────────────────
+   Everything for small screens lives here, so the layout at 768px and wider
+   is unchanged. Several rules need !important to beat inline styles in
+   App.tsx. Sizes use rem so the Text size setting still scales them. */
+
+/* The phone top bar is a separate element; it never shows on wider screens. */
+.ps-mobile-topbar {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  /* Layout: top bar instead of the sidebar, content uses the full width */
+  .ps-sidebar,
+  .ps-desktop-topbar {
+    display: none !important;
+  }
+  .ps-mobile-topbar {
+    display: flex;
+  }
+  .ps-main {
+    margin-left: 0 !important;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+  .ps-page {
+    padding: 1.25rem 1rem 2rem !important;
+    max-width: 100%;
+  }
+  .ps-page input,
+  .ps-page textarea {
+    min-width: 0;
+  }
+  .ps-focus-ring:focus-visible {
+    outline: 2px solid #60a5fa;
+    outline-offset: 2px;
+  }
+
+  /* Readable text: at least 14px at the Standard text size, larger at Large/Extra Large */
+  .text-xs {
+    font-size: 0.9334rem;
+  }
+  .text-sm {
+    font-size: 1rem;
+  }
+  /* 16px+ in form fields stops phones from zooming in when a field is tapped */
+  input:not([maxlength="1"]):not([type="file"]),
+  textarea {
+    font-size: max(16px, 1rem) !important;
+  }
+
+  /* Touch targets at least 44px tall */
+  button:not([role="switch"]) {
+    min-height: 44px;
+  }
+  p > button,
+  span > button {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+  }
+  /* Keep the switch's look but give it a 44px-tall touch area */
+  button[role="switch"]::after {
+    content: "";
+    position: absolute;
+    inset: -10px -4px;
+  }
+
+  /* Sign in, sign up and 2FA */
+  .ps-auth-card {
+    padding: 1.5rem 1.25rem !important;
+  }
+  .ps-otp {
+    gap: 0.5rem !important;
+  }
+  .ps-otp input {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto !important;
+    max-width: 48px;
+  }
+
+  /* Upload */
+  .ps-dropzone {
+    padding: 1.5rem 1rem !important;
+    min-height: 0 !important;
+  }
+  .ps-recent-row {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+  .ps-recent-time {
+    flex-basis: 100%;
+    padding-left: 44px;
+  }
+
+  /* Result screens */
+  .ps-banner {
+    padding: 1rem !important;
+    gap: 0.75rem !important;
+  }
+
+  /* Scan History: filters wrap, the date moves under the name */
+  .ps-history-header {
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .ps-history-filters {
+    flex-wrap: wrap;
+  }
+  .ps-history-head,
+  .ps-history-row {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    column-gap: 0.75rem !important;
+    row-gap: 0.25rem !important;
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+  }
+  .ps-history-head .ps-history-date {
+    display: none;
+  }
+  .ps-history-row .ps-history-date {
+    grid-column: 1 / -1;
+    padding-left: 44px;
+    white-space: normal;
+  }
+
+  /* Settings */
+  .ps-section-pad {
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+  }
+  .ps-size-options {
+    gap: 0.5rem !important;
+  }
+  .ps-size-options > button {
+    min-width: 0;
+    padding-left: 0.25rem !important;
+    padding-right: 0.25rem !important;
+    text-align: center;
+  }
+  .ps-setting-row {
+    gap: 1rem !important;
+  }
+  .ps-wrap-row {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .ps-wrap-row > * {
+    min-width: 0;
+  }
+
+  /* Notifications fit inside the screen */
+  .ps-toast {
+    left: 1rem !important;
+    right: 1rem !important;
+    bottom: 1rem !important;
+    max-width: none !important;
+  }
+}
