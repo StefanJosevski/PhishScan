@@ -169,7 +169,7 @@ function Toast({ message, type, onDismiss }: { message: string; type: "success" 
   return (
     <div
       role="alert"
-      className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-4 rounded-2xl shadow-xl"
+      className="ps-toast fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-4 rounded-2xl shadow-xl"
       style={{ background: colors.bg, border: `1.5px solid ${colors.border}`, maxWidth: 360 }}
     >
       <span style={{ color: colors.icon }} aria-hidden>
@@ -207,7 +207,7 @@ function Sidebar({
 
   return (
     <aside
-      className="fixed left-0 top-0 bottom-0 flex flex-col z-20"
+      className="ps-sidebar fixed left-0 top-0 bottom-0 flex flex-col z-20"
       style={{ width: 240, background: bg, borderRight: `1px solid ${border}` }}
     >
       {/* Logo */}
@@ -285,7 +285,7 @@ function Sidebar({
 function TopBar({ crumb, hc }: { crumb: string; hc: boolean }) {
   return (
     <div
-      className="sticky top-0 z-10 flex items-center justify-between px-8 h-14"
+      className="ps-desktop-topbar sticky top-0 z-10 flex items-center justify-between px-8 h-14"
       style={{
         background: hc ? "rgba(0,0,0,0.95)" : "rgba(248,250,252,0.9)",
         backdropFilter: "blur(12px)",
@@ -297,6 +297,136 @@ function TopBar({ crumb, hc }: { crumb: string; hc: boolean }) {
         <span aria-hidden style={{ color: hc ? "#64748B" : undefined }}>{Icon.chevronRight}</span>
         <span className="font-semibold" style={{ color: hc ? "white" : "#475569" }}>{crumb}</span>
       </div>
+    </div>
+  );
+}
+
+// ─── Mobile top bar ───────────────────────────────────────────────────────────
+// Shown only below 768px wide (see the ps-mobile-topbar rules in index.css);
+// it takes the sidebar's place on phones. Hidden on larger screens.
+function MobileTopBar({
+  activeNav, onNav, onLogout, hc, currentUser,
+}: {
+  activeNav: string;
+  onNav: (id: string) => void;
+  onLogout: () => void;
+  hc: boolean;
+  currentUser: CurrentUser | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const firstItemRef = useRef<HTMLButtonElement>(null);
+  const bg = hc ? "#000000" : "#0F172A";
+  const border = hc ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.06)";
+
+  useEffect(() => {
+    if (!open) return;
+    firstItemRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const go = (id: string) => {
+    setOpen(false);
+    onNav(id);
+  };
+
+  const itemStyle = (active: boolean): React.CSSProperties => ({
+    width: "100%", display: "flex", alignItems: "center", gap: 12, minHeight: 48, padding: "0 12px",
+    borderRadius: 8, fontSize: "1rem", fontWeight: 500, textAlign: "left", marginBottom: 2,
+    background: active ? (hc ? "rgba(37,99,235,0.3)" : "rgba(37,99,235,0.15)") : "transparent",
+    color: active ? "#60A5FA" : (hc ? "#E2E8F0" : "#CBD5E1"),
+    border: active ? "1px solid rgba(37,99,235,0.3)" : "1px solid transparent",
+  });
+
+  return (
+    <div
+      className="ps-mobile-topbar"
+      style={{ position: "sticky", top: 0, zIndex: 30, height: 56, alignItems: "center", justifyContent: "space-between", padding: "0 6px 0 12px", background: bg, borderBottom: `1px solid ${border}` }}
+    >
+      <button
+        type="button"
+        onClick={() => go("upload")}
+        aria-label="PhishScan home"
+        className="ps-focus-ring"
+        style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, padding: "0 4px", borderRadius: 8 }}
+      >
+        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, borderRadius: 10, background: "linear-gradient(135deg,#2563EB 0%,#1D4ED8 100%)", color: "white" }}>
+          {Icon.shield}
+        </span>
+        <span style={{ color: "white", fontWeight: 700, fontSize: "1.0667rem", letterSpacing: "-0.01em" }}>PhishScan</span>
+      </button>
+      <button
+        ref={menuButtonRef}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label={open ? "Close menu" : "Open menu"}
+        aria-expanded={open}
+        aria-controls="ps-mobile-menu"
+        className="ps-focus-ring"
+        style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, borderRadius: 8, color: hc ? "#F9FAFB" : "#CBD5E1" }}
+      >
+        {open ? (
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        ) : (
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
+        )}
+      </button>
+
+      {open && (
+        <>
+          <div onClick={() => setOpen(false)} aria-hidden style={{ position: "fixed", top: 56, left: 0, right: 0, bottom: 0, background: "rgba(15,23,42,0.5)", zIndex: 29 }} />
+          <div id="ps-mobile-menu" style={{ position: "absolute", top: 56, left: 0, right: 0, zIndex: 31, background: bg, borderBottom: `1px solid ${border}`, padding: "8px 12px 12px", boxShadow: "0 12px 24px rgba(0,0,0,0.25)" }}>
+            <nav aria-label="Mobile navigation">
+              {NAV_ITEMS.map((item, i) => {
+                const active = activeNav === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    ref={i === 0 ? firstItemRef : undefined}
+                    type="button"
+                    onClick={() => go(item.id)}
+                    aria-current={active ? "page" : undefined}
+                    className="ps-focus-ring"
+                    style={itemStyle(active)}
+                  >
+                    <span aria-hidden style={{ color: active ? "#60A5FA" : "#94A3B8", display: "flex" }}>{item.icon}</span>
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+              <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 12px 8px", marginTop: 8, borderTop: `1px solid ${border}` }}>
+                {currentUser?.avatar ? (
+                  <img src={currentUser.avatar} alt="" style={{ width: 34, height: 34, borderRadius: 9999, objectFit: "cover", flexShrink: 0 }} />
+                ) : (
+                  <span aria-hidden style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 34, height: 34, borderRadius: 9999, flexShrink: 0, background: "linear-gradient(135deg,#6366F1,#8B5CF6)", color: "white", fontWeight: 700, fontSize: "0.9334rem" }}>
+                    {currentUser ? currentUser.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase() : "?"}
+                  </span>
+                )}
+                <span style={{ minWidth: 0, flex: 1 }}>
+                  <span style={{ display: "block", color: "white", fontWeight: 600, fontSize: "1rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{currentUser?.name ?? "Signed out"}</span>
+                  <span style={{ display: "block", color: "#94A3B8", fontSize: "0.9334rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{currentUser?.role ?? ""}</span>
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setOpen(false); onLogout(); }}
+                className="ps-focus-ring"
+                style={itemStyle(false)}
+              >
+                <span aria-hidden style={{ color: "#94A3B8", display: "flex" }}>{Icon.logout}</span>
+                <span>Sign out</span>
+              </button>
+            </nav>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -362,7 +492,7 @@ function LoginScreen({ onSuccess, onMfaRequired }: { onSuccess: (user: CurrentUs
         </div>
 
         {/* Card */}
-        <div className="rounded-2xl bg-white p-8 shadow-sm" style={{ border: "1px solid #E2E8F0" }}>
+        <div className="ps-auth-card rounded-2xl bg-white p-8 shadow-sm" style={{ border: "1px solid #E2E8F0" }}>
           <form onSubmit={handleSubmit} noValidate>
             {error && (
               <div role="alert" className="flex items-center gap-2.5 px-4 py-3 rounded-xl mb-5 text-sm font-medium" style={{ background: "#FEF2F2", border: "1px solid #FECACA", color: "#DC2626" }}>
@@ -543,7 +673,7 @@ function MFAScreen({ userId, onSuccess, onBack }: { userId: number; onSuccess: (
           <p className="text-sm mt-1 text-center" style={{ color: "#64748B" }}>Enter the 6-digit code from your authenticator app.</p>
         </div>
 
-        <div className="rounded-2xl bg-white p-8 shadow-sm" style={{ border: "1px solid #E2E8F0" }}>
+        <div className="ps-auth-card rounded-2xl bg-white p-8 shadow-sm" style={{ border: "1px solid #E2E8F0" }}>
           <form onSubmit={handleSubmit} noValidate>
             {error && (
               <div role="alert" className="flex items-center gap-2.5 px-4 py-3 rounded-xl mb-5 text-sm font-medium" style={{ background: "#FEF2F2", border: "1px solid #FECACA", color: "#DC2626" }}>
@@ -552,7 +682,7 @@ function MFAScreen({ userId, onSuccess, onBack }: { userId: number; onSuccess: (
               </div>
             )}
 
-            <div className="flex gap-3 justify-center mb-6" role="group" aria-label="6-digit verification code">
+            <div className="ps-otp flex gap-3 justify-center mb-6" role="group" aria-label="6-digit verification code">
               {digits.map((d, i) => (
                 <input
                   key={i}
@@ -704,7 +834,7 @@ function UploadScreen({
 
 
   return (
-    <div className="max-w-3xl mx-auto px-8 py-10">
+    <div className="max-w-3xl mx-auto ps-page px-8 py-10">
       <div className="mb-8">
         <h1 className="text-2xl font-bold tracking-tight mb-1" style={{ color: textPrimary }}>New Phishing Scan</h1>
         <p className="text-sm" style={{ color: textSecondary }}>Upload an email or file, or paste raw text, to detect phishing indicators and assess risk.</p>
@@ -740,7 +870,7 @@ function UploadScreen({
             onDragLeave={() => setDragOver(false)}
             onDrop={handleDrop}
             aria-label={droppedFile ? `Selected file: ${droppedFile.name}. Click to change.` : "Click or drag and drop a file to upload"}
-            className="w-full flex flex-col items-center justify-center rounded-2xl mb-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-all duration-200"
+            className="ps-dropzone w-full flex flex-col items-center justify-center rounded-2xl mb-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-all duration-200"
             style={{
               border: `2.5px dashed ${dragOver ? "#2563EB" : (droppedFile ? "#10B981" : (hc ? "#4B5563" : "#CBD5E1"))}`,
               background: dragOver ? "rgba(37,99,235,0.04)" : (droppedFile ? (hc ? "rgba(16,185,129,0.08)" : "#F0FDF4") : (hc ? "#1F2937" : "#FAFBFD")),
@@ -837,13 +967,13 @@ function UploadScreen({
           {RECENT.slice(0, 5).map((scan, i) => (
             <div
               key={scan.id ?? scan.name}
-              className="flex items-center gap-3 px-4 py-3.5"
+              className="ps-recent-row flex items-center gap-3 px-4 py-3.5"
               style={{ borderTop: i > 0 ? `1px solid ${hc ? "#1F2937" : "#F1F5F9"}` : "none", background: cardBg }}
             >
               <span className="flex items-center justify-center rounded-lg flex-shrink-0" style={{ width: 32, height: 32, background: hc ? "#374151" : "#F8FAFC" }} aria-hidden>{Icon.file}</span>
               <span className="flex-1 min-w-0 text-xs font-medium truncate" title={scan.name} style={{ fontFamily: "'JetBrains Mono', monospace", color: textPrimary }}>{scan.name}</span>
               <StatusBadge status={scan.status} />
-              <span className="text-xs flex-shrink-0" style={{ color: textSecondary }}>{scan.time}</span>
+              <span className="ps-recent-time text-xs flex-shrink-0" style={{ color: textSecondary }}>{scan.time}</span>
             </div>
           ))}
           {RECENT.length === 0 && (
@@ -909,7 +1039,7 @@ function ScanningScreen({
   const currentStep = checklist.find((s) => pct < s.doneAt) ?? checklist[checklist.length - 1];
 
   return (
-    <div className="max-w-2xl mx-auto px-8 py-16 flex flex-col items-center">
+    <div className="max-w-2xl mx-auto ps-page px-8 py-16 flex flex-col items-center">
       {/* Animated shield */}
       <div
         className="flex items-center justify-center rounded-full mb-8"
@@ -1147,13 +1277,13 @@ function HighRiskScreen({
   ];
 
   return (
-    <div className="max-w-3xl mx-auto px-8 py-10">
+    <div className="max-w-3xl mx-auto ps-page px-8 py-10">
       <button onClick={onBack} className="flex items-center gap-1.5 text-sm mb-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md px-1" style={{ color: textSecondary }}>
         <span aria-hidden>{Icon.chevronLeft}</span> Back to Upload
       </button>
 
       {/* Banner */}
-      <div className="rounded-2xl px-6 py-5 mb-7 flex items-start gap-4" style={{ background: hc ? "#1a0000" : "#FEF2F2", border: `2px solid ${hc ? "#7F1D1D" : "#FCA5A5"}` }} role="alert" aria-label="High Risk result">
+      <div className="ps-banner rounded-2xl px-6 py-5 mb-7 flex items-start gap-4" style={{ background: hc ? "#1a0000" : "#FEF2F2", border: `2px solid ${hc ? "#7F1D1D" : "#FCA5A5"}` }} role="alert" aria-label="High Risk result">
         <div className="flex items-center justify-center rounded-xl flex-shrink-0" style={{ width: 52, height: 52, background: hc ? "#7F1D1D" : "#FEE2E2" }}>
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
         </div>
@@ -1317,13 +1447,13 @@ function SuspiciousScreen({
   const borderColor = hc ? "#374151" : "#E2E8F0";
 
   return (
-    <div className="max-w-3xl mx-auto px-8 py-10">
+    <div className="max-w-3xl mx-auto ps-page px-8 py-10">
       <button onClick={onBack} className="flex items-center gap-1.5 text-sm mb-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md px-1" style={{ color: textSecondary }}>
         <span aria-hidden>{Icon.chevronLeft}</span> Back to Upload
       </button>
 
       {/* Banner — amber, question-mark diamond icon */}
-      <div className="rounded-2xl px-6 py-5 mb-7 flex items-start gap-4" style={{ background: hc ? "#1a1000" : "#FFFBEB", border: `2px solid ${hc ? "#78350F" : "#FCD34D"}` }} role="alert" aria-label="Suspicious result">
+      <div className="ps-banner rounded-2xl px-6 py-5 mb-7 flex items-start gap-4" style={{ background: hc ? "#1a1000" : "#FFFBEB", border: `2px solid ${hc ? "#78350F" : "#FCD34D"}` }} role="alert" aria-label="Suspicious result">
         <div className="flex items-center justify-center rounded-xl flex-shrink-0" style={{ width: 52, height: 52, background: hc ? "#78350F" : "#FEF3C7" }}>
           {/* Distinct caution shape: question-mark in a diamond-ish shield */}
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D97706" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -1438,13 +1568,13 @@ function SafeScreen({
   const borderColor = hc ? "#374151" : "#E2E8F0";
 
   return (
-    <div className="max-w-2xl mx-auto px-8 py-10">
+    <div className="max-w-2xl mx-auto ps-page px-8 py-10">
       <button onClick={onBack} className="flex items-center gap-1.5 text-sm mb-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md px-1" style={{ color: textSecondary }}>
         <span aria-hidden>{Icon.chevronLeft}</span> Back to Upload
       </button>
 
       {/* Banner */}
-      <div className="rounded-2xl px-6 py-5 mb-7 flex items-start gap-4" style={{ background: hc ? "#052e16" : "#F0FDF4", border: `2px solid ${hc ? "#14532d" : "#86EFAC"}` }} role="status" aria-label="No threats detected">
+      <div className="ps-banner rounded-2xl px-6 py-5 mb-7 flex items-start gap-4" style={{ background: hc ? "#052e16" : "#F0FDF4", border: `2px solid ${hc ? "#14532d" : "#86EFAC"}` }} role="status" aria-label="No threats detected">
         <div className="flex items-center justify-center rounded-xl flex-shrink-0" style={{ width: 52, height: 52, background: hc ? "#14532d" : "#D1FAE5" }}>
           <span style={{ color: "#059669" }} aria-hidden>{Icon.shieldCheck}</span>
         </div>
@@ -1535,13 +1665,13 @@ function IncompleteScreen({
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-8 py-10">
+    <div className="max-w-2xl mx-auto ps-page px-8 py-10">
       <button onClick={onBack} className="flex items-center gap-1.5 text-sm mb-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md px-1" style={{ color: textSecondary }}>
         <span aria-hidden>{Icon.chevronLeft}</span> Back to Upload
       </button>
 
       {/* Banner — neutral slate */}
-      <div className="rounded-2xl px-6 py-5 mb-7 flex items-start gap-4" style={{ background: panelBg, border: `2px solid ${hc ? "#374151" : "#CBD5E1"}` }} role="status">
+      <div className="ps-banner rounded-2xl px-6 py-5 mb-7 flex items-start gap-4" style={{ background: panelBg, border: `2px solid ${hc ? "#374151" : "#CBD5E1"}` }} role="status">
         <div className="flex items-center justify-center rounded-xl flex-shrink-0" style={{ width: 52, height: 52, background: hc ? "#374151" : "#E2E8F0", color: hc ? "#CBD5E1" : "#475569" }}>
           <span aria-hidden>{Icon.info}</span>
         </div>
@@ -1594,13 +1724,13 @@ function HistoryScreen({ hc, recentScans }: { hc: boolean; recentScans: { id: nu
   const items = recentScans.filter((h) => filter === "all" || h.status === filter);
 
   return (
-    <div className="max-w-3xl mx-auto px-8 py-10">
-      <div className="mb-8 flex items-start justify-between">
+    <div className="max-w-3xl mx-auto ps-page px-8 py-10">
+      <div className="ps-history-header mb-8 flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight mb-1" style={{ color: textPrimary }}>Scan History</h1>
           <p className="text-sm" style={{ color: textSecondary }}>All previous scans from your account, most recent first.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="ps-history-filters flex gap-2">
           {(["all", "high-risk", "suspicious", "safe", "incomplete"] as const).map((f) => (
             <button
               key={f}
@@ -1619,11 +1749,11 @@ function HistoryScreen({ hc, recentScans }: { hc: boolean; recentScans: { id: nu
       </div>
 
       <div className="rounded-2xl overflow-hidden" style={{ border: `1px solid ${borderColor}` }}>
-        <div className="grid px-5 py-3 text-xs font-bold uppercase tracking-wider" style={{ gridTemplateColumns: "1fr auto auto", gap: "1rem", background: hc ? "#111827" : "#F8FAFC", color: textSecondary, borderBottom: `1px solid ${borderColor}` }}>
-          <span>File</span><span>Result</span><span>Date</span>
+        <div className="ps-history-head grid px-5 py-3 text-xs font-bold uppercase tracking-wider" style={{ gridTemplateColumns: "1fr auto auto", gap: "1rem", background: hc ? "#111827" : "#F8FAFC", color: textSecondary, borderBottom: `1px solid ${borderColor}` }}>
+          <span>File</span><span>Result</span><span className="ps-history-date">Date</span>
         </div>
         {items.map((item, i) => (
-          <div key={item.id} className="grid px-5 py-4 items-center" style={{ gridTemplateColumns: "1fr auto auto", gap: "1rem", background: cardBg, borderTop: i > 0 ? `1px solid ${hc ? "#111827" : "#F8FAFC"}` : "none" }}>
+          <div key={item.id} className="ps-history-row grid px-5 py-4 items-center" style={{ gridTemplateColumns: "1fr auto auto", gap: "1rem", background: cardBg, borderTop: i > 0 ? `1px solid ${hc ? "#111827" : "#F8FAFC"}` : "none" }}>
             <div className="flex items-center gap-3 min-w-0">
               <span className="flex items-center justify-center rounded-lg flex-shrink-0" style={{ width: 32, height: 32, background: hc ? "#374151" : "#F1F5F9" }} aria-hidden>{Icon.file}</span>
               <div className="min-w-0 flex-1">
@@ -1631,7 +1761,7 @@ function HistoryScreen({ hc, recentScans }: { hc: boolean; recentScans: { id: nu
               </div>
             </div>
             <StatusBadge status={item.status} />
-            <span className="text-xs whitespace-nowrap" style={{ color: textSecondary }}>{item.time}</span>
+            <span className="ps-history-date text-xs whitespace-nowrap" style={{ color: textSecondary }}>{item.time}</span>
           </div>
         ))}
         {items.length === 0 && (
@@ -1659,7 +1789,7 @@ function AlertsScreen({ hc }: { hc: boolean }) {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-8 py-10">
+    <div className="max-w-3xl mx-auto ps-page px-8 py-10">
       <div className="mb-8">
         <p className="text-sm font-semibold mb-4" style={{ color: textPrimary }}>Sample alerts for demonstration. Your scans do not create alerts yet.</p>
         <h1 className="text-2xl font-bold tracking-tight mb-1" style={{ color: textPrimary }}>Alerts</h1>
@@ -1713,7 +1843,7 @@ function Section({ title, hc, children }: { title: string; hc: boolean; children
   const borderColor = hc ? "#374151" : "#E2E8F0";
   return (
     <div className="rounded-2xl overflow-hidden mb-6" style={{ border: `1px solid ${borderColor}`, background: hc ? "#1F2937" : "white" }}>
-      <div className="px-6 py-4" style={{ borderBottom: `1px solid ${borderColor}`, background: hc ? "#111827" : "#F8FAFC" }}>
+      <div className="ps-section-pad px-6 py-4" style={{ borderBottom: `1px solid ${borderColor}`, background: hc ? "#111827" : "#F8FAFC" }}>
         <h2 className="text-xs font-bold uppercase tracking-widest" style={{ color: hc ? "#9CA3AF" : "#64748B" }}>{title}</h2>
       </div>
       <div>{children}</div>
@@ -1722,7 +1852,7 @@ function Section({ title, hc, children }: { title: string; hc: boolean; children
 }
 
 function Row({ hc, children }: { hc: boolean; children: React.ReactNode }) {
-  return <div className="px-6 py-5" style={{ borderTop: `1px solid ${hc ? "#374151" : "#E2E8F0"}` }}>{children}</div>;
+  return <div className="ps-section-pad px-6 py-5" style={{ borderTop: `1px solid ${hc ? "#374151" : "#E2E8F0"}` }}>{children}</div>;
 }
 
 function SettingsScreen({
@@ -1875,17 +2005,17 @@ function SettingsScreen({
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-8 py-10">
+    <div className="max-w-2xl mx-auto ps-page px-8 py-10">
       <div className="mb-8">
         <h1 className="text-2xl font-bold tracking-tight mb-1" style={{ color: textPrimary }}>Settings</h1>
         <p className="text-sm" style={{ color: textSecondary }}>Personalise PhishScan to meet your accessibility and display preferences.</p>
       </div>
 
       <Section hc={hc} title="Accessibility — Text Size">
-        <div className="px-6 py-5">
+        <div className="ps-section-pad px-6 py-5">
           <p className="text-sm font-semibold mb-1" style={{ color: textPrimary }}>Text size</p>
           <p className="text-xs mb-4" style={{ color: textSecondary }}>Adjust the base font size across the entire application. Changes apply instantly.</p>
-          <div className="flex gap-3">
+          <div className="ps-size-options flex gap-3">
             {([["standard", "Standard", "14–16px"], ["large", "Large", "17–19px"], ["xl", "Extra Large", "19–22px"]] as [FontSize, string, string][]).map(([val, label, desc]) => (
               <button
                 key={val}
@@ -1908,7 +2038,7 @@ function SettingsScreen({
 
       <Section hc={hc} title="Accessibility — Display">
         <Row hc={hc}>
-          <div className="flex items-start justify-between gap-8">
+          <div className="ps-setting-row flex items-start justify-between gap-8">
             <div>
               <p className="text-sm font-semibold mb-1" style={{ color: textPrimary }}>High Contrast Mode</p>
               <p className="text-xs leading-relaxed" style={{ color: textSecondary }}>Increases colour contrast throughout the app for improved legibility on low-vision displays. Switches to a dark, high-contrast colour scheme.</p>
@@ -1917,7 +2047,7 @@ function SettingsScreen({
           </div>
         </Row>
         <Row hc={hc}>
-          <div className="flex items-start justify-between gap-8">
+          <div className="ps-setting-row flex items-start justify-between gap-8">
             <div>
               <p className="text-sm font-semibold mb-1" style={{ color: textPrimary }}>Reduce Motion</p>
               <p className="text-xs leading-relaxed" style={{ color: textSecondary }}>Disables animations, transitions, and spinning indicators. Recommended for users with vestibular disorders or motion sensitivity.</p>
@@ -1930,7 +2060,7 @@ function SettingsScreen({
       <Section hc={hc} title="Account">
         <Row hc={hc}>
           {!editingProfile ? (
-            <div className="flex items-center justify-between">
+            <div className="ps-wrap-row flex items-center justify-between">
               <div className="flex items-center gap-3">
                 {currentUser?.avatar ? (
                   <img src={currentUser.avatar} alt="" className="rounded-full object-cover flex-shrink-0" style={{ width: 40, height: 40 }} />
@@ -2020,7 +2150,7 @@ function SettingsScreen({
         </Row>
         <Row hc={hc}>
           {!mfaSettingUp ? (
-            <div className="flex items-center justify-between">
+            <div className="ps-wrap-row flex items-center justify-between">
               <div>
                 <p className="text-sm font-semibold mb-0.5" style={{ color: textPrimary }}>Two-factor authentication</p>
                 <p className="text-xs" style={{ color: textSecondary }}>
@@ -2282,7 +2412,8 @@ export default function App() {
       {isAuth && (
         <div className="flex">
           <Sidebar activeNav={activeNav} onNav={handleNav} onLogout={handleLogout} hc={hc} currentUser={currentUser} />
-          <main className="flex-1 overflow-y-auto" style={{ marginLeft: 240, minHeight: "100vh", background: contentBg }}>
+          <main className="ps-main flex-1 overflow-y-auto" style={{ marginLeft: 240, minHeight: "100vh", background: contentBg }}>
+            <MobileTopBar activeNav={activeNav} onNav={handleNav} onLogout={handleLogout} hc={hc} currentUser={currentUser} />
             <TopBar crumb={crumbMap[view]} hc={hc} />
             {view === "upload" && <UploadScreen onScan={handleScan} beginScan={beginScan} hc={hc} reduceMotion={reduceMotion} recentScans={recentScans} />}
             {view === "scanning" && <ScanningScreen checkedContent={scanAnalysis?.checkedContent ?? false} aiReviewed={scanAnalysis?.aiReviewed ?? false} filename={scanFilename} onDone={handleScanDone} reduceMotion={reduceMotion} hc={hc} />}
