@@ -4,7 +4,7 @@ import { analyzeContent, mergeWithAi, type AnalysisResult, type Indicator } from
 import { fetchAiReview } from "./ai";
 import GeminiPanel from "./GeminiPanel";
 import { pastedScanName } from "./scanName";
-import { trackScanStarted, trackScanCompleted } from "./analytics";
+import { trackScanStarted, trackScanCompleted, trackResultLeft, type ResultRiskLevel } from "./analytics";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 type View = "login" | "mfa" | "upload" | "scanning" | "high-risk" | "suspicious" | "safe" | "incomplete" | "history" | "alerts" | "settings";
@@ -2302,6 +2302,33 @@ export default function App() {
   useEffect(() => {
     document.documentElement.style.fontSize = `${fontSizePx}px`;
   }, [fontSizePx]);
+
+  // result_left: start a timer when a result is shown, and send once when the user leaves it
+  // (new scan, another page, sign-out, or tab close/reload). Skipped if under 1 second.
+  useEffect(() => {
+    const RESULT_LEVELS: Partial<Record<View, ResultRiskLevel>> = {
+      "high-risk": "High Risk",
+      suspicious: "Suspicious",
+      safe: "No Threats Detected",
+    };
+    const risk_level = RESULT_LEVELS[view];
+    if (!risk_level) return;
+    const shownAt = performance.now();
+    let sent = false;
+    const sendOnce = (useBeacon: boolean) => {
+      if (sent) return;
+      sent = true;
+      const ms = performance.now() - shownAt;
+      if (ms < 1000) return;
+      trackResultLeft({ seconds_on_result: Math.round(ms / 1000), risk_level }, useBeacon);
+    };
+    const onPageHide = () => sendOnce(true);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      sendOnce(false);
+    };
+  }, [view]);
 
   const handleNav = (id: string) => {
     setActiveNav(id);
